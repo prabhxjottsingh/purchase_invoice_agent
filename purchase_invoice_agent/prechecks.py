@@ -22,7 +22,7 @@ from .matching import MatchResult, three_way_match
 from .models import Invoice, Supplier
 from .state import State
 from .store import Store
-from .utils import norm_bill_no, q2
+from .utils import inr, norm_bill_no, q2
 
 ROUTE_PRIORITY = [("duplicate", State.DUPLICATE), ("block", State.BLOCKED), ("review", State.NEEDS_REVIEW),
                   ("investigate", State.INVESTIGATING)]
@@ -147,15 +147,15 @@ def run_prechecks(inv: Invoice, invoice_id: str, store: Store, md: MasterData, p
     chapters = {f"{c:02d}" for c in policy.coding.capex_hsn_chapters}
     for l in inv.lines:
         if not l.is_service and (l.hsn_sac or "")[:2] in chapters and l.amount >= policy.coding.capitalization_threshold:
-            F.append(Finding("P1", "policy", f"line {l.line_no}: capital-goods HSN {l.hsn_sac} at {l.amount} is above the "
-                                             f"capitalization threshold {policy.coding.capitalization_threshold}", line_no=l.line_no))
+            F.append(Finding("P1", "policy", f"line {l.line_no}: capital-goods HSN {l.hsn_sac} at {inr(l.amount)} is above the "
+                                             f"capitalization threshold {inr(policy.coding.capitalization_threshold)}", line_no=l.line_no))
         if l.service_start and l.service_end and l.service_start >= inv.bill_date \
                 and months_inclusive(l.service_start, l.service_end) >= policy.coding.deferred_expense_min_months:
             F.append(Finding("P2", "policy", f"line {l.line_no}: {months_inclusive(l.service_start, l.service_end)}-month service period "
                                              f"billed upfront (prepaid / deferred expense)", line_no=l.line_no,
                              details={"service_start": str(l.service_start), "service_end": str(l.service_end)}))
     if inv.grand_total > policy.approval.approval_limit:
-        F.append(Finding("P3", "policy", f"grand total {inv.grand_total} is above the approval limit {policy.approval.approval_limit}: "
+        F.append(Finding("P3", "policy", f"grand total {inr(inv.grand_total)} is above the approval limit {inr(policy.approval.approval_limit)}: "
                                          f"needs {policy.approval.senior_approver_role}"))
     if not md.history_for(sup.supplier_id) and not any(r["supplier_id"] == sup.supplier_id for r in store.learned_history()):
         F.append(Finding("P5", "policy", f"no coding history for {sup.supplier_id}: first invoice from this supplier"))

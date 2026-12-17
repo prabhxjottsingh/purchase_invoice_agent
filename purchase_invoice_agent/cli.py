@@ -36,6 +36,15 @@ def _app() -> App:
     return _ctx["app"]
 
 
+def clip(text: str, limit: int) -> str:
+    """Shorten at a word boundary and mark it with an ellipsis, instead of cutting mid-word."""
+    text = " ".join((text or "").split())
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1].rsplit(" ", 1)[0].rstrip(" ,;:(-")
+    return cut + "…"
+
+
 # --------------------------------------------------------------------------- setup
 
 
@@ -80,7 +89,7 @@ def process(
     for col in ("Invoice", "From", "To", "Findings", "Reason"):
         t.add_column(col, overflow="fold")
     for o in outcomes:
-        t.add_row(o.invoice_id, o.from_state, o.to_state, " ".join(o.codes), o.note[:90])
+        t.add_row(o.invoice_id, o.from_state, o.to_state, " ".join(o.codes), clip(o.note, 110))
     console.print(t)
     totals: dict[str, int] = {}
     for o in outcomes:
@@ -104,7 +113,7 @@ def queue(state: Optional[str] = typer.Option(None, "--state", help="Filter by s
     for r in rows:
         codes = " ".join(sorted({c["code"] for c in a.store.get_checks(r["id"])}))
         tier = f"[{colour[r['tier']]}]{r['tier']}[/]" if r["tier"] in colour else ""
-        t.add_row(r["id"], r["supplier_name"] or "", r["grand_total"] or "", r["state"], tier, codes, (r["state_reason"] or "")[:60])
+        t.add_row(r["id"], r["supplier_name"] or "", r["grand_total"] or "", r["state"], tier, codes, clip(r["state_reason"], 70))
     console.print(t)
     a.close()
 
@@ -127,7 +136,7 @@ def show(invoice_id: str):
     for l in d.get("lines", []):
         t.add_row(str(l["line_no"]), l["description"], l.get("hsn_sac") or "", l["qty"], l["rate"], l["amount"], f"{l['tax_rate']}%")
     console.print(t)
-    checks = a.store.get_checks(invoice_id)
+    checks = a.store.get_checks(invoice_id, "precheck")   # guardrail findings are shown with the decision below
     if checks:
         ct = Table(title="Pre-check findings")
         for col in ("Code", "Severity", "Line", "Message"):
@@ -150,7 +159,7 @@ def show(invoice_id: str):
             ev = "; ".join(f"{e['ref']}: {e['why']}" for e in l.get("evidence", [])[:3])
             acct = l.get("ledger_id") or f"[yellow]? {' / '.join(l.get('options', []))}[/]"
             dt.add_row(str(l["line_no"]), acct, l.get("cost_center") or "", l.get("treatment", ""), f"{l.get('confidence', 0):.2f}",
-                       (l.get("reasoning", "") + (" | " + ev if ev else ""))[:220])
+                       clip(l.get("reasoning", "") + (" | " + ev if ev else ""), 240))
         console.print(dt)
         if pl.get("question"):
             console.print(f"[yellow]Question for finance:[/] {pl['question']['text']}")
@@ -195,7 +204,7 @@ def audit(invoice_id: Optional[str] = typer.Argument(None), verify: bool = typer
                       + (f", PO {m['po_no']} variance={m['total_variance']}" if m else ""))
         else:
             detail = ", ".join(f"{k}={v}" for k, v in p.items())
-        t.add_row(str(e["seq"]), e["at"], e["invoice_id"] or "", e["type"], e["actor"], detail[:140])
+        t.add_row(str(e["seq"]), e["at"], e["invoice_id"] or "", e["type"], e["actor"], clip(detail, 160))
     console.print(t)
     if verify:
         ok, bad = a.store.verify_chain()

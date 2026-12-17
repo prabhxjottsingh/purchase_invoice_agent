@@ -9,6 +9,8 @@ An AI accounting agent that takes a vendor invoice (PDF or a structured CSV/Exce
 
 > Status: **the agent runs end to end on the structured (CSV/Excel) feed**: intake → pre-checks and three-way match → coding agent with read-only tools → guardrails → trust score → human review and approval → idempotent posting to the mock ERP, with a hash-chained audit trail. The model is a deterministic stub (no LLM needed). PDF extraction consensus and the mismatch investigator are designed and their data is ready; they're the next steps. Full design: [docs/HLD.md](docs/HLD.md) · dataset: [data/README.md](data/README.md).
 
+**▶ See it run: [docs/DEMO.md](docs/DEMO.md)**: terminal captures of the whole flow, from 33 invoices to posted Purchase Invoices.
+
 ## Getting started
 
 ```powershell
@@ -240,6 +242,7 @@ The pre-checks flag P1: HSN 8471 (computers) and a ₹1,92,000 line, above the �
 
 | Doc | Contents |
 |---|---|
+| [docs/DEMO.md](docs/DEMO.md) | Terminal captures of a full run: processing, a handled-well and an escalated invoice, posting retry, guardrails, audit trail |
 | [data/README.md](data/README.md) | Synthetic dataset: files, schemas, the 33-scenario matrix with expected outcomes, how to regenerate and validate |
 | [docs/HLD.md](docs/HLD.md) | Design principles, ERPNext mapping (with source references), workflow map, components, extraction ensemble and trust score, coding agent, mismatch investigator, guardrails, state machine, sequence flows, data model, autonomy ladder and eval metrics, test scenarios, CLI, next steps |
 
