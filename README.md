@@ -7,7 +7,7 @@ An AI accounting agent that takes a vendor invoice (PDF or a structured CSV/Exce
 - **AI mismatch investigation:** when an invoice doesn't match its PO or goods receipt, an agent works out *why* (partial delivery, agreed price change, freight line, unit of measure, already billed) and proposes one action, or asks the buyer / warehouse one specific question. Code checks that its explanation adds up to the variance before anyone sees it.
 - **Guardrails:** models can only propose. Deterministic code validates amounts and ledger IDs, a human approves every posting to the (mock) ERP, everything is logged, and reprocessing never double-posts.
 
-> Status: **design done, synthetic data built, core runtime built** (store, audit log, state machine, intake, Mock ERP, idempotent posting). Agents come next. Full design: [docs/HLD.md](docs/HLD.md) · dataset: [data/README.md](data/README.md).
+> Status: **design done, synthetic data built, core runtime and rule-based checks built** (store, audit log, state machine, intake, pre-checks, three-way match, ERPNext baseline, Mock ERP, idempotent posting). Agents come next. Full design: [docs/HLD.md](docs/HLD.md) · dataset: [data/README.md](data/README.md).
 
 ## Getting started
 
@@ -16,7 +16,8 @@ python -m venv .venv
 .\.venv\Scripts\pip install -r requirements.txt
 .\.venv\Scripts\pia init --reset        # create the databases, seed the mock ERP
 .\.venv\Scripts\pia ingest              # load data/invoices (CSV); also accepts the .xlsx
-.\.venv\Scripts\pia queue               # invoices and their state
+.\.venv\Scripts\pia process             # pre-checks + three-way match: routes every invoice
+.\.venv\Scripts\pia queue               # invoices, their state and findings
 .\.venv\Scripts\pia show INV-0019       # one invoice in detail
 .\.venv\Scripts\pia audit INV-0017      # replay its audit trail and verify the hash chain
 .\.venv\Scripts\pia states              # the lifecycle
@@ -220,9 +221,9 @@ The full component diagram, state machine, sequence flows and data model are in 
 1. ~~Synthetic data~~ ✅ done: 33 invoices, PDFs, Excel, 96 extraction fixtures, masters, context, labels. See [data/README.md](data/README.md)
 2. ~~Store, audit log, state machine, Mock ERP with idempotency~~ ✅ done (step 1 of the build)
 3. Extraction ensemble, consensus engine, cross-checks
-4. Pre-checks and baseline coder
+4. ~~Pre-checks and baseline coder~~ ✅ done (step 2 of the build)
 5. Coding agent (tool loop + stub provider) and guardrail engine
-6. Three-way match, mismatch investigator and reconciliation check
+6. Three-way match ✅ (step 2), mismatch investigator and reconciliation check
 7. Trust scorer and tiered review / approve / post CLI
 8. Scenario tests and `pia eval` (error capture, calibration, coding vs. baseline, mismatch causes)
 9. Walkthroughs and the payments / bank reconciliation / TDS note

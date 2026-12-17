@@ -35,7 +35,7 @@ TRANSITIONS: dict[State, frozenset[State]] = {
     S.PRECHECKED: frozenset({S.AGENT_RUNNING}),
     S.AGENT_RUNNING: frozenset({S.READY_FOR_APPROVAL, S.NEEDS_REVIEW}),
     S.NEEDS_REVIEW: frozenset({S.PRECHECKED, S.READY_FOR_APPROVAL, S.REJECTED}),
-    S.BLOCKED: frozenset({S.PRECHECKED, S.REJECTED}),
+    S.BLOCKED: frozenset({S.PRECHECKED, S.INVESTIGATING, S.NEEDS_REVIEW, S.REJECTED}),   # gate cleared: other checks route it
     S.READY_FOR_APPROVAL: frozenset({S.APPROVED, S.NEEDS_REVIEW, S.REJECTED}),
     S.APPROVED: frozenset({S.POSTING, S.NEEDS_REVIEW}),          # an edit after approval sends it back
     S.POSTING: frozenset({S.POSTED, S.POST_FAILED}),

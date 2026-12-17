@@ -81,7 +81,7 @@ class MockERP:
         gl = [GLEntry(account=g["account"], cost_center=g["cost_center"], debit=Decimal(g["debit"]), credit=Decimal(g["credit"]), party=g["party"])
               for g in self.conn.execute("SELECT * FROM gl_entry WHERE voucher_no = ? ORDER BY id", (row["name"],))]
         return ERPDocument(name=row["name"], docstatus=row["docstatus"], supplier=row["supplier"], bill_no=row["bill_no"],
-                           grand_total=Decimal(row["grand_total"]), idempotency_key=row["idempotency_key"], gl_entries=gl)
+                           bill_date=date.fromisoformat(row["bill_date"]), grand_total=Decimal(row["grand_total"]), idempotency_key=row["idempotency_key"], gl_entries=gl)
 
     def get_by_key(self, idempotency_key: str) -> ERPDocument | None:
         r = self.conn.execute("SELECT * FROM purchase_invoice WHERE idempotency_key = ?", (idempotency_key,)).fetchone()
@@ -91,6 +91,19 @@ class MockERP:
         rows = self.conn.execute("SELECT * FROM purchase_invoice WHERE supplier = ? AND bill_no_norm = ? AND docstatus < 2",
                                  (supplier, norm_bill_no(bill_no))).fetchall()
         return [self._doc(r) for r in rows]
+
+    def find_by_supplier(self, supplier: str) -> list[ERPDocument]:
+        rows = self.conn.execute("SELECT * FROM purchase_invoice WHERE supplier = ? AND docstatus < 2 ORDER BY name", (supplier,)).fetchall()
+        return [self._doc(r) for r in rows]
+
+    def billed_amount(self, po_no: str, po_line_no: int) -> Decimal:
+        """ERPNext's billed_amt on a PO line: net amount of submitted invoice items against it."""
+        total = Decimal(0)
+        for (payload,) in self.conn.execute("SELECT payload_json FROM purchase_invoice WHERE docstatus = 1"):
+            for it in json.loads(payload).get("items", []):
+                if it.get("po_no") == po_no and it.get("po_line_no") == po_line_no:
+                    total += Decimal(str(it["amount"]))
+        return total
 
     def list_documents(self) -> list[ERPDocument]:
         return [self._doc(r) for r in self.conn.execute("SELECT * FROM purchase_invoice ORDER BY name")]
@@ -186,7 +199,8 @@ class MockERP:
             for e in self.md.existing_invoices:
                 sup = self.md.suppliers[e.supplier_id]
                 key = idempotency_key(company, e.supplier_id, e.bill_no)
-                payload = {"seeded": True, "description": e.description, "po_no": e.po_no, "po_line_no": e.po_line_no}
+                payload = {"seeded": True, "items": [{"description": e.description, "po_no": e.po_no, "po_line_no": e.po_line_no,
+                                                      "amount": format(e.net_amount, "f"), "expense_account": e.ledger_id}]}
                 self.conn.execute(
                     "INSERT INTO purchase_invoice(name, idempotency_key, supplier, bill_no, bill_no_norm, bill_date, posting_date, currency, "
                     "grand_total, docstatus, payload_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)",

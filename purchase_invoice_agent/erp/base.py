@@ -75,6 +75,7 @@ class ERPDocument(BaseModel):
     docstatus: int            # 1 = submitted
     supplier: str
     bill_no: str
+    bill_date: date
     grand_total: Decimal
     idempotency_key: str | None
     gl_entries: list[GLEntry]
@@ -84,5 +85,9 @@ class ERP(Protocol):
     def get_by_key(self, idempotency_key: str) -> ERPDocument | None: ...
 
     def find_by_supplier_bill(self, supplier: str, bill_no: str) -> list[ERPDocument]: ...
+
+    def find_by_supplier(self, supplier: str) -> list[ERPDocument]: ...
+
+    def billed_amount(self, po_no: str, po_line_no: int) -> Decimal: ...
 
     def submit_purchase_invoice(self, draft: PurchaseInvoiceDraft, idempotency_key: str) -> ERPDocument: ...

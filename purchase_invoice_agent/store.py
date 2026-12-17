@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from .utils import canonical_json, sha256_text
+from .utils import canonical_json, norm_bill_no, sha256_text
 
 SCHEMA_VERSION = 1
 GENESIS = "0" * 64
@@ -100,6 +100,26 @@ CREATE TABLE IF NOT EXISTS erp_postings (
     attempts        INTEGER NOT NULL DEFAULT 0,
     created_at      TEXT NOT NULL,
     updated_at      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS check_results (       -- latest deterministic check results per invoice (history is in events)
+    invoice_id   TEXT NOT NULL REFERENCES invoices(id),
+    code         TEXT NOT NULL,                     -- G3, G6, X2, P1, ...
+    severity     TEXT NOT NULL,                     -- duplicate | block | review | investigate | trust | policy
+    line_no      INTEGER,
+    message      TEXT NOT NULL,
+    details_json TEXT NOT NULL,
+    created_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_checks_invoice ON check_results(invoice_id);
+
+CREATE TABLE IF NOT EXISTS baseline_coding (     -- what ERPNext's default-account chain would pick
+    invoice_id  TEXT NOT NULL REFERENCES invoices(id),
+    line_no     INTEGER NOT NULL,
+    ledger_id   TEXT NOT NULL,
+    cost_center TEXT,
+    source      TEXT NOT NULL,                     -- item | item_group | company_default
+    PRIMARY KEY (invoice_id, line_no)
 );
 
 -- later steps (extraction, agents, trust) -------------------------------------
@@ -362,6 +382,33 @@ class Store:
                 "UPDATE erp_postings SET status = ?, pi_number = COALESCE(?, pi_number), gl_json = COALESCE(?, gl_json), last_error = ?, "
                 "attempts = attempts + ?, updated_at = ? WHERE invoice_id = ?",
                 (status, pi_number, canonical_json(gl) if gl is not None else None, error, 1 if attempt else 0, now, invoice_id))
+
+    # ------------------------------------------------------------------ checks & baseline
+    def replace_checks(self, invoice_id: str, checks: list[dict]) -> None:
+        now = self.clock()
+        with self.tx():
+            self.conn.execute("DELETE FROM check_results WHERE invoice_id = ?", (invoice_id,))
+            self.conn.executemany(
+                "INSERT INTO check_results(invoice_id, code, severity, line_no, message, details_json, created_at) VALUES (?,?,?,?,?,?,?)",
+                [(invoice_id, c["code"], c["severity"], c.get("line_no"), c["message"], canonical_json(c.get("details", {})), now) for c in checks])
+
+    def get_checks(self, invoice_id: str) -> list[dict]:
+        rows = self.conn.execute("SELECT * FROM check_results WHERE invoice_id = ? ORDER BY rowid", (invoice_id,)).fetchall()
+        return [dict(r, details=json.loads(r["details_json"])) for r in rows]
+
+    def save_baseline(self, invoice_id: str, lines: list[dict]) -> None:
+        with self.tx():
+            self.conn.execute("DELETE FROM baseline_coding WHERE invoice_id = ?", (invoice_id,))
+            self.conn.executemany("INSERT INTO baseline_coding(invoice_id, line_no, ledger_id, cost_center, source) VALUES (?,?,?,?,?)",
+                                  [(invoice_id, l["line_no"], l["ledger_id"], l.get("cost_center"), l["source"]) for l in lines])
+
+    def get_baseline(self, invoice_id: str) -> list[dict]:
+        return [dict(r) for r in self.conn.execute("SELECT * FROM baseline_coding WHERE invoice_id = ? ORDER BY line_no", (invoice_id,))]
+
+    def find_by_supplier_bill(self, supplier_id: str, bill_no_norm: str, exclude: str) -> list[dict]:
+        rows = self.conn.execute("SELECT id, bill_no, state FROM invoices WHERE supplier_id = ? AND id != ? AND duplicate_of IS NULL "
+                                 "AND state NOT IN ('REJECTED', 'REJECTED_INPUT', 'DUPLICATE')", (supplier_id, exclude)).fetchall()
+        return [dict(r) for r in rows if norm_bill_no(r["bill_no"] or "") == bill_no_norm]
 
     # ------------------------------------------------------------------ source documents
     def register_source_document(self, sha256: str, path: str | None, kind: str, invoice_id: str) -> str | None:

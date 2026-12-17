@@ -636,6 +636,8 @@ stateDiagram-v2
   NEEDS_REVIEW --> READY_FOR_APPROVAL: human answers or edits → re-validated + re-scored
   NEEDS_REVIEW --> REJECTED: human rejects
   BLOCKED --> PRECHECKED: gate cleared (vendor released / period reopened)
+  BLOCKED --> INVESTIGATING: gate cleared, PO mismatch remains
+  BLOCKED --> NEEDS_REVIEW: gate cleared, review check remains
   BLOCKED --> REJECTED
 
   READY_FOR_APPROVAL --> NEEDS_REVIEW: human edits (approval reset)

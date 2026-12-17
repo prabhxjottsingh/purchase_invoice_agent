@@ -8,6 +8,7 @@ from functools import cached_property
 from .config import Policy, Settings, load_policy
 from .erp import MockERP
 from .masterdata import MasterData
+from .pipeline import Pipeline
 from .posting import PostingService
 from .store import Store
 
@@ -31,6 +32,10 @@ class App:
     @cached_property
     def erp(self) -> MockERP:
         return MockERP(self.settings.erp_db_path, self.md, self.policy.as_of_date)
+
+    @cached_property
+    def pipeline(self) -> Pipeline:
+        return Pipeline(self.store, self.md, self.policy, self.erp)
 
     @cached_property
     def posting(self) -> PostingService:

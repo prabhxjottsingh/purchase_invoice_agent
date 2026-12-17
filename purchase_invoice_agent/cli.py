@@ -67,6 +67,27 @@ def ingest(source: Optional[Path] = typer.Argument(None, help="Folder with invoi
     a.close()
 
 
+@app.command()
+def process(
+    invoice_ids: Optional[list[str]] = typer.Argument(None, help="Invoice ids (default: every invoice that can move)"),
+    user: str = typer.Option("system", "--user"),
+):
+    """Run every step the system can do on its own (now: pre-checks and three-way match)."""
+    a = _app()
+    outcomes = [a.pipeline.process(i, user) for i in invoice_ids] if invoice_ids else a.pipeline.process_all(user)
+    t = Table(title=f"Processed {len(outcomes)}")
+    for col in ("Invoice", "From", "To", "Findings", "Reason"):
+        t.add_column(col, overflow="fold")
+    for o in outcomes:
+        t.add_row(o.invoice_id, o.from_state, o.to_state, " ".join(o.codes), o.note[:90])
+    console.print(t)
+    totals: dict[str, int] = {}
+    for o in outcomes:
+        totals[o.to_state] = totals.get(o.to_state, 0) + 1
+    console.print(", ".join(f"{k}: {v}" for k, v in sorted(totals.items())))
+    a.close()
+
+
 # --------------------------------------------------------------------------- reading
 
 
@@ -76,10 +97,11 @@ def queue(state: Optional[str] = typer.Option(None, "--state", help="Filter by s
     a = _app()
     rows = a.store.list_invoices(state.upper() if state else None)
     t = Table(title=f"Invoices ({len(rows)})")
-    for col in ("Invoice", "Supplier", "Bill no.", "Total", "State", "Reason"):
+    for col in ("Invoice", "Supplier", "Bill no.", "Total", "State", "Findings", "Reason"):
         t.add_column(col, overflow="fold")
     for r in rows:
-        t.add_row(r["id"], r["supplier_name"] or "", r["bill_no"] or "", r["grand_total"] or "", r["state"], (r["state_reason"] or "")[:60])
+        codes = " ".join(sorted({c["code"] for c in a.store.get_checks(r["id"])}))
+        t.add_row(r["id"], r["supplier_name"] or "", r["bill_no"] or "", r["grand_total"] or "", r["state"], codes, (r["state_reason"] or "")[:60])
     console.print(t)
     a.close()
 
@@ -102,6 +124,18 @@ def show(invoice_id: str):
     for l in d.get("lines", []):
         t.add_row(str(l["line_no"]), l["description"], l.get("hsn_sac") or "", l["qty"], l["rate"], l["amount"], f"{l['tax_rate']}%")
     console.print(t)
+    checks = a.store.get_checks(invoice_id)
+    if checks:
+        ct = Table(title="Pre-check findings")
+        for col in ("Code", "Severity", "Line", "Message"):
+            ct.add_column(col, overflow="fold")
+        colour = {"duplicate": "magenta", "block": "red", "review": "yellow", "investigate": "yellow", "trust": "cyan", "policy": "blue"}
+        for c in checks:
+            ct.add_row(c["code"], f"[{colour.get(c['severity'], 'white')}]{c['severity']}[/]", str(c["line_no"] or ""), c["message"])
+        console.print(ct)
+    base = a.store.get_baseline(invoice_id)
+    if base:
+        console.print("ERPNext baseline coding: " + "; ".join(f"L{b['line_no']} {b['ledger_id']} ({b['source']})" for b in base))
     dec = a.store.latest_decision(invoice_id)
     if dec:
         console.print(f"Decision v{dec['version']} by {dec['author']} ({dec['action']}) hash {dec['decision_hash'][:12]}…")
@@ -123,7 +157,14 @@ def audit(invoice_id: Optional[str] = typer.Argument(None), verify: bool = typer
         t.add_column(col, overflow="fold")
     for e in events:
         p = e["payload"]
-        detail = f"{p['from']} → {p['to']}: {p.get('reason', '')}" if e["type"] == "state_changed" else ", ".join(f"{k}={v}" for k, v in p.items())
+        if e["type"] == "state_changed":
+            detail = f"{p['from']} → {p['to']}: {p.get('reason', '')}"
+        elif e["type"] == "prechecks_run":
+            m = p.get("three_way_match")
+            detail = (f"supplier={p['supplier_id']}, route={p['route']}, findings={' '.join(sorted({f['code'] for f in p['findings']})) or '-'}"
+                      + (f", PO {m['po_no']} variance={m['total_variance']}" if m else ""))
+        else:
+            detail = ", ".join(f"{k}={v}" for k, v in p.items())
         t.add_row(str(e["seq"]), e["at"], e["invoice_id"] or "", e["type"], e["actor"], detail[:140])
     console.print(t)
     if verify:
