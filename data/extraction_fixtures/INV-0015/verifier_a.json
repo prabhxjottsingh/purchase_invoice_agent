@@ -1,0 +1,15 @@
+{
+  "invoice_id": "INV-0015",
+  "source_file": "pdfs/pixelboard-india_pxb-inv-2026-3390.pdf",
+  "role": "verifier_a",
+  "model_id": "stub/verifier-a-other-provider",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "timeout",
+      "latency_ms": 3168,
+      "error": "model call timed out after 30s"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0013",
+  "source_file": "pdfs/nimbus-cloud-services_ncs-2026-1112.pdf",
+  "role": "primary",
+  "model_id": "stub/primary-vision-large",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 2544,
+      "output": {
+        "supplier_name": "Nimbus Cloud Services Pvt Ltd",
+        "supplier_tax_id": "29AADCN5521K1Z7",
+        "supplier_address": "Bengaluru",
+        "bill_no": "NCS/2026/1112",
+        "bill_date": "2026-12-03",
+        "due_date": "2027-01-02",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550001",
+        "ifsc": "XBNK0000101",
+        "lines": [
+          {
+            "description": "Backup storage - November 2026",
+            "hsn_sac": "998315",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "11,355.93",
+            "amount": "11,355.93",
+            "tax_rate": "18%",
+            "tax_amount": "2,044.07"
+          }
+        ],
+        "subtotal": "11,355.93",
+        "tax_total": "2,044.07",
+        "grand_total": "18,400.00"
+      }
+    }
+  ]
+}

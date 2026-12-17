@@ -1,0 +1,10 @@
+{
+  "name": "Kestrel Labs Pvt Ltd",
+  "abbr": "KL",
+  "tax_id": "29AAKCK4821M1Z3",
+  "currency": "INR",
+  "address": "4th Floor, 12 Residency Road, Bengaluru 560025",
+  "default_expense_account": "GEN-EXP",
+  "default_payable_account": "CREDITORS",
+  "input_tax_account": "INPUT-GST"
+}

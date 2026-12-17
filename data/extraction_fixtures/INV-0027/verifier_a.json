@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0027",
+  "source_file": "pdfs/nimbus-cloud-services_ncs-2026-1130.pdf",
+  "role": "verifier_a",
+  "model_id": "stub/verifier-a-other-provider",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 4812,
+      "output": {
+        "supplier_name": "Nimbus Cloud Services Private Limited",
+        "supplier_tax_id": "29AADCN5521K1Z7",
+        "supplier_address": "Bengaluru",
+        "bill_no": "NCS-2026-1130",
+        "bill_date": "14/12/2026",
+        "due_date": "13/01/2027",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550001",
+        "ifsc": "XBNK0000101",
+        "lines": [
+          {
+            "description": "Dedicated enterprise support plan - December 2026",
+            "hsn_sac": "998316",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "₹540000",
+            "amount": "₹540000",
+            "tax_rate": "18%",
+            "tax_amount": "₹97200"
+          }
+        ],
+        "subtotal": "₹540000",
+        "tax_total": "₹97200",
+        "grand_total": "₹637200"
+      }
+    }
+  ]
+}

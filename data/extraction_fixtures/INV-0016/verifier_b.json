@@ -1,0 +1,51 @@
+{
+  "invoice_id": "INV-0016",
+  "source_file": "pdfs/bazaarline-retail_bzl-ka-88540.pdf",
+  "role": "verifier_b",
+  "model_id": "stub/verifier-b-ocr-layout-parser",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 3575,
+      "output": {
+        "supplier_name": "BAZAARLINE RETAIL PVT LTD",
+        "supplier_tax_id": "29AAGCB8812C1Z1",
+        "supplier_address": "Bengaluru",
+        "bill_no": "BZL / KA / 88540",
+        "bill_date": "9 Dec 2026",
+        "due_date": "8 Jan 2027",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550004",
+        "ifsc": "XBNK0000104",
+        "lines": [
+          {
+            "description": "Pantry supplies - coffee beans 5 kg, green tea 200 bags, sugar sachets",
+            "hsn_sac": "0901",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "Rs. 6,200.00",
+            "amount": "Rs. 6,200.00",
+            "tax_rate": "5%",
+            "tax_amount": "Rs. 310.00"
+          },
+          {
+            "description": "Whiteboard markers, assorted colours, pack of 12",
+            "hsn_sac": "9608",
+            "qty": "2",
+            "uom": "Pack",
+            "rate": "Rs. 480.00",
+            "amount": "Rs. 960.00",
+            "tax_rate": "18%",
+            "tax_amount": "Rs. 172.80"
+          }
+        ],
+        "subtotal": "Rs. 7,160.00",
+        "tax_total": "Rs. 482.80",
+        "grand_total": "Rs. 7,642.80"
+      }
+    }
+  ]
+}

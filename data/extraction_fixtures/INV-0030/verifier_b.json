@@ -1,0 +1,51 @@
+{
+  "invoice_id": "INV-0030",
+  "source_file": "pdfs/apex-lab-supplies_als-inv-90460.pdf",
+  "role": "verifier_b",
+  "model_id": "stub/verifier-b-ocr-layout-parser",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 5493,
+      "output": {
+        "supplier_name": "APEX LAB SUPPLIES PVT LTD",
+        "supplier_tax_id": "29AADCA9901J1Z6",
+        "supplier_address": "Bengaluru",
+        "bill_no": "ALS-INV-90460",
+        "bill_date": "8 Dec 2026",
+        "due_date": "7 Jan 2027",
+        "currency": "INR",
+        "po_no": "PO-0099",
+        "bank_account": "001205550014",
+        "ifsc": "XBNK0000114",
+        "lines": [
+          {
+            "description": "Pipette tips, 200 ul, box of 1000",
+            "hsn_sac": "3926",
+            "qty": "20",
+            "uom": "Nos",
+            "rate": "Rs. 1,200.00",
+            "amount": "Rs. 24,000.00",
+            "tax_rate": "12%",
+            "tax_amount": "Rs. 2,880.00"
+          },
+          {
+            "description": "Nitrile gloves, medium, box of 100",
+            "hsn_sac": "4015",
+            "qty": "50",
+            "uom": "Nos",
+            "rate": "Rs. 450.00",
+            "amount": "Rs. 22,500.00",
+            "tax_rate": "12%",
+            "tax_amount": "Rs. 2,700.00"
+          }
+        ],
+        "subtotal": "Rs. 46,500.00",
+        "tax_total": "Rs. 5,580.00",
+        "grand_total": "Rs. 52,080.00"
+      }
+    }
+  ]
+}

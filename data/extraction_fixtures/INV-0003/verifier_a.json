@@ -1,0 +1,57 @@
+{
+  "invoice_id": "INV-0003",
+  "source_file": "pdfs/bazaarline-retail_bzl-ka-88213.pdf",
+  "role": "verifier_a",
+  "model_id": "stub/verifier-a-other-provider",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "invalid_json",
+      "latency_ms": 1524,
+      "raw_text": "{\"supplier_name\": \"Bazaarline Retail Pvt Ltd\", \"lines\": [ {\"description\": "
+    },
+    {
+      "attempt": 2,
+      "status": "ok",
+      "latency_ms": 1735,
+      "output": {
+        "supplier_name": "Bazaarline Retail Private Limited",
+        "supplier_tax_id": "29AAGCB8812C1Z1",
+        "supplier_address": "Bengaluru",
+        "bill_no": "BZL-KA-88213",
+        "bill_date": "05/12/2026",
+        "due_date": "04/01/2027",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550004",
+        "ifsc": "XBNK0000104",
+        "lines": [
+          {
+            "description": "Laser toner cartridge, black (compatible)",
+            "hsn_sac": "8443",
+            "qty": "10",
+            "uom": "Nos",
+            "rate": "₹1450",
+            "amount": "₹14500",
+            "tax_rate": "18%",
+            "tax_amount": "₹2610"
+          },
+          {
+            "description": "Ergonomic office chair, high back",
+            "hsn_sac": "9401",
+            "qty": "6",
+            "uom": "Nos",
+            "rate": "₹7500",
+            "amount": "₹45000",
+            "tax_rate": "18%",
+            "tax_amount": "₹8100"
+          }
+        ],
+        "subtotal": "₹59500",
+        "tax_total": "₹10710",
+        "grand_total": "₹70210"
+      }
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0023",
+  "source_file": "pdfs/apex-lab-supplies_als-inv-90433.pdf",
+  "role": "verifier_b",
+  "model_id": "stub/verifier-b-ocr-layout-parser",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 4534,
+      "output": {
+        "supplier_name": "APEX LAB SUPPLIES PVT LTD",
+        "supplier_tax_id": "29AADCA9901J1Z6",
+        "supplier_address": "Bengaluru",
+        "bill_no": "ALS-INV-90433",
+        "bill_date": "5 Dec 2026",
+        "due_date": "4 Jan 2027",
+        "currency": "INR",
+        "po_no": "PO-0097",
+        "bank_account": "001205550014",
+        "ifsc": "XBNK0000114",
+        "lines": [
+          {
+            "description": "Nitrile gloves, medium, box of 100",
+            "hsn_sac": "4015",
+            "qty": "100",
+            "uom": "Nos",
+            "rate": "Rs. 495.00",
+            "amount": "Rs. 49,500.00",
+            "tax_rate": "12%",
+            "tax_amount": "Rs. 5,940.00"
+          }
+        ],
+        "subtotal": "Rs. 49,500.00",
+        "tax_total": "Rs. 5,940.00",
+        "grand_total": "Rs. 55,440.00"
+      }
+    }
+  ]
+}

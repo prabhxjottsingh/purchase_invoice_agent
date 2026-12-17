@@ -1,0 +1,51 @@
+{
+  "invoice_id": "INV-0007",
+  "source_file": "pdfs/brightway-printing-press_bpp-1442.pdf",
+  "role": "verifier_b",
+  "model_id": "stub/verifier-b-ocr-layout-parser",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 2342,
+      "output": {
+        "supplier_name": "BRIGHTWAY PRINTING PRESS",
+        "supplier_tax_id": "29AAWFB7715E1Z4",
+        "supplier_address": "Bengaluru",
+        "bill_no": "BPP / 1442",
+        "bill_date": "4 Dec 2026",
+        "due_date": "3 Jan 2027",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550012",
+        "ifsc": "XBNK0000112",
+        "lines": [
+          {
+            "description": "Product brochures, A4 tri-fold, 2,000 nos",
+            "hsn_sac": "4911",
+            "qty": "2000",
+            "uom": "Nos",
+            "rate": "Rs. 4.20",
+            "amount": "Rs. 8,400.00",
+            "tax_rate": "18%",
+            "tax_amount": "Rs. 1,512.00"
+          },
+          {
+            "description": "Visiting cards, 100 per box",
+            "hsn_sac": "4911",
+            "qty": "20",
+            "uom": "Box",
+            "rate": "Rs. 200.00",
+            "amount": "Rs. 4,000.00",
+            "tax_rate": "18%",
+            "tax_amount": "Rs. 720.00"
+          }
+        ],
+        "subtotal": "Rs. 12,400.00",
+        "tax_total": "Rs. 2,232.00",
+        "grand_total": "Rs. 15,632.00"
+      }
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0005",
+  "source_file": "pdfs/sterling-advisory_sa-2026-27-041.pdf",
+  "role": "verifier_a",
+  "model_id": "stub/verifier-a-other-provider",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 1798,
+      "output": {
+        "supplier_name": "Sterling Advisory LLP",
+        "supplier_tax_id": "29ABEFS4471H1Z2",
+        "supplier_address": "Bengaluru",
+        "bill_no": "SA-2026-27-041",
+        "bill_date": "02/12/2026",
+        "due_date": "01/01/2027",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550005",
+        "ifsc": "XBNK0000105",
+        "lines": [
+          {
+            "description": "Professional services - Q3 FY27 per SOW-17",
+            "hsn_sac": "998311",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "₹350000",
+            "amount": "₹350000",
+            "tax_rate": "18%",
+            "tax_amount": "₹63000"
+          }
+        ],
+        "subtotal": "₹350000",
+        "tax_total": "₹63000",
+        "grand_total": "₹413000"
+      }
+    }
+  ]
+}

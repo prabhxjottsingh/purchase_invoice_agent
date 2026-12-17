@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0028",
+  "source_file": "pdfs/zenith-event-management_zem-26-310.pdf",
+  "role": "primary",
+  "model_id": "stub/primary-vision-large",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 4599,
+      "output": {
+        "supplier_name": "Zenith Event Management",
+        "supplier_tax_id": "29AAKFZ4410P1Z2",
+        "supplier_address": "Bengaluru",
+        "bill_no": "ZEM/26/310",
+        "bill_date": "2026-12-07",
+        "due_date": "2026-12-22",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "004411223344",
+        "ifsc": "ZBNK0000901",
+        "lines": [
+          {
+            "description": "Annual offsite - venue and catering, 60 guests",
+            "hsn_sac": "996337",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "2,85,000.00",
+            "amount": "2,85,000.00",
+            "tax_rate": "18%",
+            "tax_amount": "51,300.00"
+          }
+        ],
+        "subtotal": "2,85,000.00",
+        "tax_total": "51,300.00",
+        "grand_total": "3,36,300.00"
+      }
+    }
+  ]
+}

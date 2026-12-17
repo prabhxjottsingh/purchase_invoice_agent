@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0031",
+  "source_file": "pdfs/apex-lab-supplies_als-inv-90471.pdf",
+  "role": "primary",
+  "model_id": "stub/primary-vision-large",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 5010,
+      "output": {
+        "supplier_name": "Apex Lab Supplies Pvt Ltd",
+        "supplier_tax_id": "29AADCA9901J1Z6",
+        "supplier_address": "Bengaluru",
+        "bill_no": "ALS-INV-90471",
+        "bill_date": "2026-12-10",
+        "due_date": "2027-01-09",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550014",
+        "ifsc": "XBNK0000114",
+        "lines": [
+          {
+            "description": "Lab coat, cotton, size L",
+            "hsn_sac": "6211",
+            "qty": "10",
+            "uom": "Nos",
+            "rate": "950.00",
+            "amount": "9,500.00",
+            "tax_rate": "12%",
+            "tax_amount": "1,140.00"
+          }
+        ],
+        "subtotal": "9,500.00",
+        "tax_total": "1,140.00",
+        "grand_total": "10,640.00"
+      }
+    }
+  ]
+}

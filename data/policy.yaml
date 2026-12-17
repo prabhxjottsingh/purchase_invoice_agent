@@ -1,0 +1,76 @@
+# Policy configuration for the purchase invoice agent (synthetic).
+# Thresholds are placeholders to be tuned; see docs/HLD.md.
+
+company: Kestrel Labs Pvt Ltd
+currency: INR
+as_of_date: 2026-12-17          # fixed "today" so date checks are reproducible
+date_format_hint: day_first     # Indian invoices print dd/mm/yyyy
+
+fiscal_year:
+  name: FY 2026-27
+  start: 2026-04-01
+  end: 2027-03-31
+
+accounting_periods:             # mirrors ERPNext Accounting Period (closed = no posting)
+  - {name: FY 2025-26, start: 2025-04-01, end: 2026-03-31, closed: true}
+  - {name: H1 FY 2026-27, start: 2026-04-01, end: 2026-09-30, closed: true}
+  - {name: H2 FY 2026-27, start: 2026-10-01, end: 2027-03-31, closed: false}
+
+buying:                         # mirrors ERPNext Buying Settings
+  po_required: true             # suppliers can be exempted (allow_invoice_without_po)
+  pr_required: false
+
+matching:
+  price_tolerance_pct: 2.0
+  qty_tolerance_pct: 0.0
+  over_billing_allowance_pct: 0.0   # ERPNext Accounts Settings default
+  amount_tolerance: 0.01
+  freight_limit: 5000.00            # charge lines up to this can be accepted
+  price_increase_buyer_confirm_pct: 10.0   # guardrail I7
+  stale_hold_days: 30
+
+duplicates:
+  soft_window_days: 7
+
+coding:
+  capitalization_threshold: 50000.00   # P1, per line amount ...
+  capex_hsn_chapters: [84, 85, 90, 94] # ... for goods in capital-goods HSN chapters (SAC 99xx = services, never P1)
+  deferred_expense_min_months: 2       # P2, service period billed upfront
+  step_budget: 8
+  history_top_k: 5
+
+approval:
+  approval_limit: 500000.00            # P3, grand total above this needs senior_approver
+  approver_role: finance_approver
+  senior_approver_role: senior_approver
+
+extraction:
+  prompt_version: extract-v1
+  roles: [primary, verifier_a, verifier_b]
+  verifier_b_on_demand: true
+  high_value_threshold: 300000.00      # always run verifier_b above this total
+  field_weights:
+    critical: 5   # supplier_tax_id, supplier_name, bill_no, bill_date, currency, grand_total, tax_total
+    high: 3       # line amounts, qty, rate, po_no, due_date, line_count
+    low: 1        # descriptions, addresses, payment terms
+  description_similarity_min: 0.85
+  supplier_name_similarity_min: 0.90
+
+trust:
+  cross_check_caps:            # max Extraction Trust when a cross-check fails
+    X1_arithmetic: 0.40
+    X2_supplier_master: 0.60
+    X3_tax_rate: 0.60
+    X4_po_reference: 0.70
+    X5_date_sanity: 0.70
+    X6_corroboration: 0.60
+  coding_policy_cap: 0.50
+  investigation:
+    no_mismatch: 1.00
+    fully_reconciled: 0.90
+    partly_reconciled_factor: 0.70
+    unexplained: 0.30
+  tiers:
+    green_min: 0.95
+    amber_min: 0.80
+  est_review_minutes: {GREEN: 0.5, AMBER: 2, RED: 7, BLOCKED: 5}

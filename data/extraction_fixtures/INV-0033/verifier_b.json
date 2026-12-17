@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0033",
+  "source_file": "pdfs/greenleaf-facility-services_gfs-1203.pdf",
+  "role": "verifier_b",
+  "model_id": "stub/verifier-b-ocr-layout-parser",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 5904,
+      "output": {
+        "supplier_name": "GREENLEAF FACILITY SERVICES",
+        "supplier_tax_id": "29AAPFG6020L1Z9",
+        "supplier_address": "Bengaluru",
+        "bill_no": "GFS-1203",
+        "bill_date": "5 Jan 2027",
+        "due_date": "20 Jan 2027",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550006",
+        "ifsc": "XBNK0000106",
+        "lines": [
+          {
+            "description": "Deep cleaning - January 2027",
+            "hsn_sac": "998533",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "Rs. 15,000.00",
+            "amount": "Rs. 15,000.00",
+            "tax_rate": "18%",
+            "tax_amount": "Rs. 2,700.00"
+          }
+        ],
+        "subtotal": "Rs. 15,000.00",
+        "tax_total": "Rs. 2,700.00",
+        "grand_total": "Rs. 17,700.00"
+      }
+    }
+  ]
+}

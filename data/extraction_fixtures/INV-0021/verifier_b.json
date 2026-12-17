@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0021",
+  "source_file": "pdfs/kaveri-packaging-solutions_kps-24-1189.pdf",
+  "role": "verifier_b",
+  "model_id": "stub/verifier-b-ocr-layout-parser",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 4260,
+      "output": {
+        "supplier_name": "KAVERI PACKAGING SOLUTIONS",
+        "supplier_tax_id": "29AAQFK2207N1Z3",
+        "supplier_address": "Bengaluru",
+        "bill_no": "KPS / 24 / 1189",
+        "bill_date": "2 Dec 2026",
+        "due_date": "1 Jan 2027",
+        "currency": "INR",
+        "po_no": "PO-0094",
+        "bank_account": "001205550010",
+        "ifsc": "XBNK0000110",
+        "lines": [
+          {
+            "description": "Corrugated shipping carton 18x12x12 in - box of 10",
+            "hsn_sac": "4819",
+            "qty": "50",
+            "uom": "Box",
+            "rate": "Rs. 220.00",
+            "amount": "Rs. 11,000.00",
+            "tax_rate": "18%",
+            "tax_amount": "Rs. 1,980.00"
+          }
+        ],
+        "subtotal": "Rs. 11,000.00",
+        "tax_total": "Rs. 1,980.00",
+        "grand_total": "Rs. 12,980.00"
+      }
+    }
+  ]
+}

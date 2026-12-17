@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0008",
+  "source_file": "pdfs/nimbus-cloud-services_ncs-2026-1021.pdf",
+  "role": "verifier_a",
+  "model_id": "stub/verifier-a-other-provider",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 2209,
+      "output": {
+        "supplier_name": "Nimbus Cloud Services Private Limited",
+        "supplier_tax_id": "29AADCN5521K1Z7",
+        "supplier_address": "Bengaluru",
+        "bill_no": "NCS-2026-1021",
+        "bill_date": "01/11/2026",
+        "due_date": "01/12/2026",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550001",
+        "ifsc": "XBNK0000101",
+        "lines": [
+          {
+            "description": "Cloud hosting - compute and storage, October 2026",
+            "hsn_sac": "998315",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "₹84000",
+            "amount": "₹84000",
+            "tax_rate": "18%",
+            "tax_amount": "₹15120"
+          }
+        ],
+        "subtotal": "₹84000",
+        "tax_total": "₹15120",
+        "grand_total": "₹99120"
+      }
+    }
+  ]
+}

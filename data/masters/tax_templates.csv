@@ -1,0 +1,5 @@
+tax_template,allowed_rates,description
+GST-18,18,Services taxed at 18% only
+GST-GOODS,5;12;18,Goods at 5/12/18%
+GST-LAB,12;18,Lab supplies at 12/18%
+IMPORT-SERVICES,0,"Import of services, reverse charge (no GST on invoice)"

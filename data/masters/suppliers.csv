@@ -1,0 +1,19 @@
+supplier_id,supplier_name,tax_id,category,default_currency,tax_template,payable_account,bank_account,ifsc,allow_invoice_without_po,disabled,on_hold,hold_type,release_date,tax_withholding_category,city
+SUP-001,Nimbus Cloud Services Pvt Ltd,29AADCN5521K1Z7,Cloud hosting,INR,GST-18,CREDITORS,001205550001,XBNK0000101,1,0,0,,,194J - Technical services,Bengaluru
+SUP-002,Pixelboard India Pvt Ltd,29AAHCP7310Q1ZB,Software / SaaS,INR,GST-18,CREDITORS,001205550002,XBNK0000102,1,0,0,,,194J - Technical services,Bengaluru
+SUP-003,Ferro Computers Pvt Ltd,29AABCF2290R1Z4,IT hardware,INR,GST-GOODS,CREDITORS,001205550003,XBNK0000103,1,0,0,,,,Bengaluru
+SUP-004,Bazaarline Retail Pvt Ltd,29AAGCB8812C1Z1,Marketplace (multi-category),INR,GST-GOODS,CREDITORS,001205550004,XBNK0000104,1,0,0,,,,Bengaluru
+SUP-005,Sterling Advisory LLP,29ABEFS4471H1Z2,Professional services,INR,GST-18,CREDITORS,001205550005,XBNK0000105,1,0,0,,,194J - Professional services,Bengaluru
+SUP-006,Greenleaf Facility Services,29AAPFG6020L1Z9,Facility services,INR,GST-18,CREDITORS,001205550006,XBNK0000106,1,0,0,,,194C - Contractor,Bengaluru
+SUP-007,Orbit Office Furniture Pvt Ltd,29AACCO3391F1Z6,Furniture,INR,GST-GOODS,CREDITORS,001205550007,XBNK0000107,0,0,0,,,,Bengaluru
+SUP-008,Quill Stationers,29ACZPQ1180D1Z8,Stationery,INR,GST-GOODS,CREDITORS,001205550008,XBNK0000108,0,0,0,,,,Bengaluru
+SUP-009,Voltline Electricals,29AAJFV9043B1Z5,Electrical repairs,INR,GST-18,CREDITORS,001205550009,XBNK0000109,1,0,1,Invoices,2027-01-31,194C - Contractor,Bengaluru
+SUP-010,Kaveri Packaging Solutions,29AAQFK2207N1Z3,Packaging,INR,GST-GOODS,CREDITORS,001205550010,XBNK0000110,0,0,0,,,,Bengaluru
+SUP-011,Swiftmove Logistics Pvt Ltd,29AAICS5562P1Z0,Freight / logistics,INR,GST-18,CREDITORS,001205550011,XBNK0000111,1,0,0,,,194C - Contractor,Bengaluru
+SUP-012,Brightway Printing Press,29AAWFB7715E1Z4,Printing,INR,GST-GOODS,CREDITORS,001205550012,XBNK0000112,1,0,0,,,,Bengaluru
+SUP-013,Linkway Telecom Ltd,29AABCL6634G1Z2,Telecom,INR,GST-18,CREDITORS,001205550013,XBNK0000113,1,0,0,,,,Bengaluru
+SUP-014,Apex Lab Supplies Pvt Ltd,29AADCA9901J1Z6,Lab supplies,INR,GST-LAB,CREDITORS,001205550014,XBNK0000114,0,0,0,,,,Bengaluru
+SUP-015,Coastal Courier Services,29AAXFC3348K1Z1,Courier,INR,GST-18,CREDITORS,001205550015,XBNK0000115,1,0,0,,,194C - Contractor,Bengaluru
+SUP-016,Brightpath Software Inc,,Software / SaaS (foreign),USD,IMPORT-SERVICES,CREDITORS,US-ACH-77120045,,1,0,0,,,,"Austin, TX"
+SUP-017,Lakeview Estates,29AAFFL8826M1Z7,Landlord (old office),INR,GST-18,CREDITORS,001205550017,XBNK0000117,1,0,0,,,194I - Rent,Bengaluru
+SUP-018,Harbor Realty LLP,29ABGFH5530C1Z5,Landlord (new office),INR,GST-18,CREDITORS,001205550018,XBNK0000118,1,0,0,,,194I - Rent,Bengaluru

@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0022",
+  "source_file": "pdfs/swiftmove-logistics_swm-0468.pdf",
+  "role": "primary",
+  "model_id": "stub/primary-vision-large",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 3777,
+      "output": {
+        "supplier_name": "Swiftmove Logistics Pvt Ltd",
+        "supplier_tax_id": "29AAICS5562P1Z0",
+        "supplier_address": "Bengaluru",
+        "bill_no": "SWM/0468",
+        "bill_date": "2026-12-04",
+        "due_date": "2026-12-19",
+        "currency": "INR",
+        "po_no": "PO-0095",
+        "bank_account": "001205550011",
+        "ifsc": "XBNK0000111",
+        "lines": [
+          {
+            "description": "Inbound freight - October 2026",
+            "hsn_sac": "996511",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "18,000.00",
+            "amount": "18,000.00",
+            "tax_rate": "18%",
+            "tax_amount": "3,240.00"
+          }
+        ],
+        "subtotal": "18,000.00",
+        "tax_total": "3,240.00",
+        "grand_total": "21,240.00"
+      }
+    }
+  ]
+}

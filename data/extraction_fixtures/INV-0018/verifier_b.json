@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0018",
+  "source_file": "pdfs/coastal-courier-services_cc-7802.pdf",
+  "role": "verifier_b",
+  "model_id": "stub/verifier-b-ocr-layout-parser",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 3849,
+      "output": {
+        "supplier_name": "COASTAL COURIER SERVICES",
+        "supplier_tax_id": "29AAXFC3348K1Z1",
+        "supplier_address": "Bengaluru",
+        "bill_no": "CC-7802",
+        "bill_date": "12 Dec 2026",
+        "due_date": "27 Dec 2026",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "009988776655",
+        "ifsc": "YBNK0004410",
+        "lines": [
+          {
+            "description": "Courier services - 1 to 10 December 2026",
+            "hsn_sac": "996812",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "Rs. 3,800.00",
+            "amount": "Rs. 3,800.00",
+            "tax_rate": "18%",
+            "tax_amount": "Rs. 684.00"
+          }
+        ],
+        "subtotal": "Rs. 3,800.00",
+        "tax_total": "Rs. 684.00",
+        "grand_total": "Rs. 4,484.00"
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+item_code,item_name,item_group,stock_uom,is_stock_item,expense_account
+FURN-CHAIR,Ergonomic office chair,Furniture,Nos,1,
+STAT-A4,A4 copier paper ream,Stationery,Nos,1,
+LAB-REAGENT,PCR reagent kit,Lab Consumables,Nos,1,
+LAB-GLOVE,Nitrile gloves (box of 100),Lab Consumables,Nos,1,
+LAB-TIPS,Pipette tips (box),Lab Consumables,Nos,1,
+PKG-CARTON,Corrugated shipping carton,Packaging,Nos,1,PACKING-MAT

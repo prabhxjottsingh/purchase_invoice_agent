@@ -1,0 +1,47 @@
+hist_id,supplier_id,bill_date,description,amount,ledger_id,cost_center,treatment,approved_by
+HIST-001,SUP-001,2026-06-01,"Cloud hosting - compute and storage, May 2026",81000.00,IT-CLOUD,ENG,expense,ravi
+HIST-002,SUP-001,2026-07-01,"Cloud hosting - compute and storage, June 2026",82500.00,IT-CLOUD,ENG,expense,ravi
+HIST-003,SUP-001,2026-08-01,"Cloud hosting - compute and storage, July 2026",83000.00,IT-CLOUD,ENG,expense,ravi
+HIST-004,SUP-001,2026-09-01,"Cloud hosting - compute and storage, August 2026",83600.00,IT-CLOUD,ENG,expense,ravi
+HIST-005,SUP-001,2026-10-01,"Cloud hosting - compute and storage, September 2026",84000.00,IT-CLOUD,ENG,expense,ravi
+HIST-006,SUP-001,2026-10-03,Backup storage - September 2026,11200.00,IT-CLOUD,ENG,expense,ravi
+HIST-007,SUP-001,2026-09-04,Data transfer charges - August 2026,6400.00,IT-CLOUD,ENG,expense,ravi
+HIST-012,SUP-003,2026-05-08,Wireless mouse and keyboard set,2000.00,IT-HW-EXP,ENG,expense,ravi
+HIST-019,SUP-003,2026-07-14,Ferro ProBook 14 laptops x 3 (new joiners),210000.00,FA-IT-EQUIP,ENG,fixed_asset,meera
+HIST-020,SUP-003,2026-09-10,USB-C docking stations x 4,34000.00,IT-HW-EXP,ENG,expense,ravi
+HIST-021,SUP-003,2026-10-22,"Ferro ProBook 14 laptop x 1 (replacement, under threshold)",48000.00,IT-HW-EXP,ENG,expense,ravi
+HIST-031,SUP-002,2025-12-20,"Pixelboard Organization plan - annual subscription, 10 seats, Jan-Dec 2026",180000.00,PREPAID-EXP,ENG,prepaid,ravi
+HIST-032,SUP-002,2026-03-10,"Pixelboard - 2 additional seats, prorated Mar-Dec 2026",30000.00,PREPAID-EXP,ENG,prepaid,ravi
+HIST-033,SUP-002,2026-11-05,Pixelboard plugin marketplace - October 2026,6200.00,IT-SW-SUBS,ENG,expense,ravi
+HIST-040,SUP-004,2026-06-12,"Laser toner cartridge, black (compatible) x 6",8700.00,OFFICE-SUPPLIES,ADMIN,expense,ravi
+HIST-041,SUP-004,2026-07-03,"Ergonomic office chair, high back x 4",30000.00,OFFICE-FURN-EXP,ADMIN,expense,ravi
+HIST-042,SUP-004,2026-08-19,Pantry supplies - coffee and tea,5400.00,STAFF-WELFARE,ADMIN,expense,ravi
+HIST-043,SUP-004,2026-09-02,HDMI cables and USB-C adapters,3200.00,IT-HW-EXP,ENG,expense,ravi
+HIST-044,SUP-004,2026-10-15,Whiteboard markers and sticky notes,1900.00,OFFICE-SUPPLIES,ADMIN,expense,ravi
+HIST-050,SUP-005,2026-04-28,Advisory services - Q1 FY27 per SOW-11 (finance process review),300000.00,CONSULTING-FEES,FIN,expense,meera
+HIST-051,SUP-005,2026-07-21,Professional services - vendor contract review per SOW-14,120000.00,LEGAL-FEES,FIN,expense,ravi
+HIST-052,SUP-005,2026-08-30,"Professional services - hiring support, 3 engineering roles per SOW-15",210000.00,RECRUITMENT,ENG,expense,ravi
+HIST-060,SUP-013,2026-09-01,Broadband 300 Mbps - September 2026,4999.00,TELECOM,ADMIN,expense,ravi
+HIST-061,SUP-013,2026-10-01,Broadband 300 Mbps - October 2026,4999.00,TELECOM,ADMIN,expense,ravi
+HIST-062,SUP-013,2026-11-01,Broadband 300 Mbps - November 2026,4999.00,TELECOM,ADMIN,expense,ravi
+HIST-063,SUP-013,2026-11-01,Leased line 100 Mbps - November 2026,12500.00,TELECOM,ENG,expense,ravi
+HIST-070,SUP-015,2026-10-10,Courier services - September 2026,8600.00,POSTAGE-COURIER,ADMIN,expense,ravi
+HIST-071,SUP-015,2026-11-09,Courier services - October 2026,9100.00,POSTAGE-COURIER,ADMIN,expense,ravi
+HIST-080,SUP-008,2026-08-02,"A4 copier paper, 75 gsm, ream x 100",25000.00,OFFICE-SUPPLIES,ADMIN,expense,ravi
+HIST-081,SUP-008,2026-09-15,Box files and folders,3600.00,OFFICE-SUPPLIES,ADMIN,expense,ravi
+HIST-090,SUP-014,2026-08-20,"PCR reagent kit, 96 reactions x 20",20000.00,LAB-CONSUMABLES,LAB,expense,ravi
+HIST-091,SUP-014,2026-09-18,"Nitrile gloves, medium, box of 100 x 80",36000.00,LAB-CONSUMABLES,LAB,expense,ravi
+HIST-092,SUP-014,2026-10-09,"Pipette tips, 200 ul, box of 1000 x 10",12000.00,LAB-CONSUMABLES,LAB,expense,ravi
+HIST-100,SUP-007,2026-06-25,"Ergonomic office chair, mesh back x 10",8000.00,OFFICE-FURN-EXP,ADMIN,expense,ravi
+HIST-101,SUP-007,2026-06-25,Delivery charges,1200.00,FREIGHT-IN,ADMIN,expense,ravi
+HIST-110,SUP-010,2026-09-12,Corrugated shipping carton 18x12x12 in x 300,6600.00,PACKING-MAT,OPS,expense,ravi
+HIST-120,SUP-011,2026-09-04,Inbound freight - August 2026,17500.00,FREIGHT-IN,OPS,expense,ravi
+HIST-121,SUP-011,2026-10-03,Inbound freight - September 2026,18000.00,FREIGHT-IN,OPS,expense,ravi
+HIST-130,SUP-017,2026-04-02,"Rent - old office, Indiranagar - April 2026",150000.00,RENT-OLD-OFFICE,ADMIN,expense,meera
+HIST-131,SUP-017,2026-05-02,"Rent - old office, Indiranagar - May 2026",150000.00,RENT-OLD-OFFICE,ADMIN,expense,meera
+HIST-132,SUP-017,2026-06-02,"Rent - old office, Indiranagar - June 2026 (final month)",150000.00,RENT-OLD-OFFICE,ADMIN,expense,meera
+HIST-133,SUP-018,2026-07-02,"Rent - new office, Residency Road - July 2026",210000.00,RENT,ADMIN,expense,meera
+HIST-134,SUP-018,2026-11-02,"Rent - new office, Residency Road - November 2026",210000.00,RENT,ADMIN,expense,meera
+HIST-140,SUP-012,2026-08-08,"Product brochures, A4 tri-fold, 1,000 nos",4600.00,PRINTING,SALES,expense,ravi
+HIST-150,SUP-009,2026-07-30,Electrical repair - server room distribution board,14500.00,REPAIRS-ELEC,OPS,expense,ravi
+HIST-160,SUP-016,2026-11-04,"Analytics seat licence - November 2026, 5 seats",21000.00,IT-SW-SUBS,ENG,expense,ravi

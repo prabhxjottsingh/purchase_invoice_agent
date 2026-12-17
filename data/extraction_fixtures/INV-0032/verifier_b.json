@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0032",
+  "source_file": "pdfs/linkway-telecom-ltd_ltl-ip-2026-12-7750.pdf",
+  "role": "verifier_b",
+  "model_id": "stub/verifier-b-ocr-layout-parser",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 5767,
+      "output": {
+        "supplier_name": "LINKWAY TELECOM LTD",
+        "supplier_tax_id": "29AABCL6634G1Z2",
+        "supplier_address": "Bengaluru",
+        "bill_no": "LTL / IP / 2026 / 12 / 7750",
+        "bill_date": "1 Dec 2026",
+        "due_date": "15 Dec 2026",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550013",
+        "ifsc": "XBNK0000113",
+        "lines": [
+          {
+            "description": "Static IP add-on - December 2026",
+            "hsn_sac": "998422",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "Rs. 1,500.00",
+            "amount": "Rs. 1,500.00",
+            "tax_rate": "12%",
+            "tax_amount": "Rs. 180.00"
+          }
+        ],
+        "subtotal": "Rs. 1,500.00",
+        "tax_total": "Rs. 180.00",
+        "grand_total": "Rs. 1,680.00"
+      }
+    }
+  ]
+}

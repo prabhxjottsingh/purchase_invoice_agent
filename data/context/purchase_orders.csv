@@ -1,0 +1,10 @@
+po_no,supplier_id,po_date,line_no,item_code,description,qty,uom,rate,amount,cost_center,received_qty,billed_amt
+PO-0088,SUP-007,2026-11-20,1,FURN-CHAIR,"Ergonomic office chair, mesh back",50,Nos,800.00,40000.00,ADMIN,30,0.00
+PO-0090,SUP-008,2026-11-05,1,STAT-A4,"A4 copier paper, 75 gsm, ream",200,Nos,250.00,50000.00,ADMIN,200,0.00
+PO-0093,SUP-014,2026-10-15,1,LAB-REAGENT,"PCR reagent kit, 96 reactions",40,Nos,1000.00,40000.00,LAB,40,0.00
+PO-0094,SUP-010,2026-11-10,1,PKG-CARTON,Corrugated shipping carton 18x12x12 in,500,Nos,22.00,11000.00,OPS,500,0.00
+PO-0095,SUP-011,2026-10-01,1,,Inbound freight - October 2026,1,Nos,18000.00,18000.00,OPS,0,18000.00
+PO-0095,SUP-011,2026-10-01,2,,Inbound freight - November 2026,1,Nos,18000.00,18000.00,OPS,0,0.00
+PO-0097,SUP-014,2026-11-12,1,LAB-GLOVE,"Nitrile gloves, medium, box of 100",100,Nos,450.00,45000.00,LAB,100,0.00
+PO-0099,SUP-014,2026-11-25,1,LAB-TIPS,"Pipette tips, 200 ul, box of 1000",20,Nos,1200.00,24000.00,LAB,20,0.00
+PO-0099,SUP-014,2026-11-25,2,LAB-GLOVE,"Nitrile gloves, medium, box of 100",50,Nos,450.00,22500.00,LAB,50,0.00

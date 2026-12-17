@@ -1,0 +1,6 @@
+user,full_name,roles
+priya,Priya N (AP clerk),ap_clerk
+ravi,Ravi K (Finance),finance_approver
+meera,Meera S (Finance Controller),finance_approver;senior_approver
+arjun,Arjun P (Procurement),buyer
+sana,Sana R (Warehouse),warehouse

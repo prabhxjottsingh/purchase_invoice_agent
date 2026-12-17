@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0029",
+  "source_file": "pdfs/lakeview-estates_lve-2026-88.pdf",
+  "role": "verifier_b",
+  "model_id": "stub/verifier-b-ocr-layout-parser",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 5356,
+      "output": {
+        "supplier_name": "LAKEVIEW ESTATES",
+        "supplier_tax_id": "29AAFFL8826M1Z7",
+        "supplier_address": "Bengaluru",
+        "bill_no": "LVE / 2026 / 88",
+        "bill_date": "9 Dec 2026",
+        "due_date": "24 Dec 2026",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550017",
+        "ifsc": "XBNK0000117",
+        "lines": [
+          {
+            "description": "Maintenance charges - old office, Indiranagar, Apr-Jun 2026 (final settlement)",
+            "hsn_sac": "997212",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "Rs. 27,000.00",
+            "amount": "Rs. 27,000.00",
+            "tax_rate": "18%",
+            "tax_amount": "Rs. 4,860.00"
+          }
+        ],
+        "subtotal": "Rs. 27,000.00",
+        "tax_total": "Rs. 4,860.00",
+        "grand_total": "Rs. 31,860.00"
+      }
+    }
+  ]
+}

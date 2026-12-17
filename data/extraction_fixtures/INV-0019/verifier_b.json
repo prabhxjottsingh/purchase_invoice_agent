@@ -1,0 +1,51 @@
+{
+  "invoice_id": "INV-0019",
+  "source_file": "pdfs/orbit-office-furniture_oof-2026-0377.pdf",
+  "role": "verifier_b",
+  "model_id": "stub/verifier-b-ocr-layout-parser",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 3986,
+      "output": {
+        "supplier_name": "ORBIT OFFICE FURNITURE PVT LTD",
+        "supplier_tax_id": "29AACCO3391F1Z6",
+        "supplier_address": "Bengaluru",
+        "bill_no": "OOF / 2026 / 0377",
+        "bill_date": "11 Dec 2026",
+        "due_date": "10 Jan 2027",
+        "currency": "INR",
+        "po_no": "PO-0088",
+        "bank_account": "001205550007",
+        "ifsc": "XBNK0000107",
+        "lines": [
+          {
+            "description": "Ergonomic office chair, mesh back",
+            "hsn_sac": "9401",
+            "qty": "50",
+            "uom": "Nos",
+            "rate": "Rs. 800.00",
+            "amount": "Rs. 40,000.00",
+            "tax_rate": "18%",
+            "tax_amount": "Rs. 7,200.00"
+          },
+          {
+            "description": "Delivery charges",
+            "hsn_sac": "996511",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "Rs. 2,500.00",
+            "amount": "Rs. 2,500.00",
+            "tax_rate": "18%",
+            "tax_amount": "Rs. 450.00"
+          }
+        ],
+        "subtotal": "Rs. 42,500.00",
+        "tax_total": "Rs. 7,650.00",
+        "grand_total": "Rs. 50,150.00"
+      }
+    }
+  ]
+}

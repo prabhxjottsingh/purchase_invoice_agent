@@ -1,0 +1,10 @@
+cost_center_id,cost_center_name,parent_cost_center_id,is_group,disabled
+KL,Kestrel Labs - KL,,1,0
+ENG,Engineering - KL,KL,0,0
+LAB,Research Lab - KL,KL,0,0
+OPS,Operations - KL,KL,0,0
+SALES,Sales and Marketing - KL,KL,0,0
+CORP,Corporate - KL,KL,1,0
+ADMIN,Administration - KL,CORP,0,0
+FIN,Finance - KL,CORP,0,0
+OLD-PROJ,Old Projects - KL,KL,0,1

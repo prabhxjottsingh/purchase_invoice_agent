@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0006",
+  "source_file": "pdfs/greenleaf-facility-services_gfs-1187.pdf",
+  "role": "verifier_a",
+  "model_id": "stub/verifier-a-other-provider",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 1935,
+      "output": {
+        "supplier_name": "Greenleaf Facility Services",
+        "supplier_tax_id": "29AAPFG6020L1Z9",
+        "supplier_address": "Bengaluru",
+        "bill_no": "GFS-1187",
+        "bill_date": "03/12/2026",
+        "due_date": "18/12/2026",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550006",
+        "ifsc": "XBNK0000106",
+        "lines": [
+          {
+            "description": "Housekeeping services - November 2026 (2 staff, 26 days)",
+            "hsn_sac": "998533",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "₹38000",
+            "amount": "₹38000",
+            "tax_rate": "18%",
+            "tax_amount": "₹6840"
+          }
+        ],
+        "subtotal": "₹38000",
+        "tax_total": "₹6840",
+        "grand_total": "₹44840"
+      }
+    }
+  ]
+}

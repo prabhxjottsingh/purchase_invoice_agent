@@ -1,0 +1,37 @@
+ledger_id,account_name,parent_ledger_id,is_group,root_type,account_type,freeze_account,disabled
+ASSETS,Application of Funds (Assets) - KL,,1,Asset,,No,0
+CURRENT-ASSETS,Current Assets - KL,ASSETS,1,Asset,,No,0
+PREPAID-EXP,Prepaid Expenses - KL,CURRENT-ASSETS,0,Asset,,No,0
+INPUT-GST,Input GST - KL,CURRENT-ASSETS,0,Asset,Tax,No,0
+FIXED-ASSETS,Fixed Assets - KL,ASSETS,1,Asset,,No,0
+FA-IT-EQUIP,IT Equipment - KL,FIXED-ASSETS,0,Asset,Fixed Asset,No,0
+FA-FURNITURE,Furniture and Fixtures - KL,FIXED-ASSETS,0,Asset,Fixed Asset,No,0
+LIABILITIES,Source of Funds (Liabilities) - KL,,1,Liability,,No,0
+CURRENT-LIAB,Current Liabilities - KL,LIABILITIES,1,Liability,,No,0
+CREDITORS,Creditors - KL,CURRENT-LIAB,0,Liability,Payable,No,0
+EXPENSES,Expenses - KL,,1,Expense,,No,0
+DIRECT-EXP,Direct Expenses - KL,EXPENSES,1,Expense,,No,0
+FREIGHT-IN,Freight Inward - KL,DIRECT-EXP,0,Expense,Chargeable,No,0
+PACKING-MAT,Packing Materials - KL,DIRECT-EXP,0,Expense,,No,0
+LAB-CONSUMABLES,Lab Consumables - KL,DIRECT-EXP,0,Expense,,No,0
+INDIRECT-EXP,Indirect Expenses - KL,EXPENSES,1,Expense,,No,0
+GEN-EXP,General Expenses - KL,INDIRECT-EXP,0,Expense,,No,0
+IT-EXPENSES,IT Expenses - KL,INDIRECT-EXP,1,Expense,,No,0
+IT-CLOUD,Cloud Hosting - KL,IT-EXPENSES,0,Expense,,No,0
+IT-SW-SUBS,Software Subscriptions - KL,IT-EXPENSES,0,Expense,,No,0
+IT-HW-EXP,IT Hardware (Consumable) - KL,IT-EXPENSES,0,Expense,,No,0
+TELECOM,Telephone and Internet - KL,IT-EXPENSES,0,Expense,,No,0
+OFFICE-SUPPLIES,Office Supplies and Stationery - KL,INDIRECT-EXP,0,Expense,,No,0
+OFFICE-FURN-EXP,Minor Furniture - KL,INDIRECT-EXP,0,Expense,,No,0
+PROF-FEES,Professional Fees - KL,INDIRECT-EXP,1,Expense,,No,0
+CONSULTING-FEES,Consulting Fees - KL,PROF-FEES,0,Expense,,No,0
+LEGAL-FEES,Legal Fees - KL,PROF-FEES,0,Expense,,No,0
+RECRUITMENT,Recruitment Expenses - KL,INDIRECT-EXP,0,Expense,,No,0
+FACILITY-MAINT,Housekeeping and Facility Maintenance - KL,INDIRECT-EXP,0,Expense,,No,0
+REPAIRS-ELEC,Repairs and Maintenance - KL,INDIRECT-EXP,0,Expense,,No,0
+POSTAGE-COURIER,Postage and Courier - KL,INDIRECT-EXP,0,Expense,,No,0
+PRINTING,Printing and Marketing Collateral - KL,INDIRECT-EXP,0,Expense,,No,0
+STAFF-WELFARE,Staff Welfare - KL,INDIRECT-EXP,0,Expense,,No,0
+RENT,Rent - KL,INDIRECT-EXP,0,Expense,,No,0
+RENT-OLD-OFFICE,Rent - Old Office (closed Jun 2026) - KL,INDIRECT-EXP,0,Expense,,Yes,0
+TRAVEL-LEGACY,"Travel (legacy, do not use) - KL",INDIRECT-EXP,0,Expense,,No,1

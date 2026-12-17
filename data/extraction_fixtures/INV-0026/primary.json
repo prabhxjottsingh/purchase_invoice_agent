@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0026",
+  "source_file": "pdfs/coastal-courier-services_cc-7790.pdf",
+  "role": "primary",
+  "model_id": "stub/primary-vision-large",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 4325,
+      "output": {
+        "supplier_name": "Coastal Courier Services",
+        "supplier_tax_id": "29AAXFC3348K1Z1",
+        "supplier_address": "Bengaluru",
+        "bill_no": "CC-7790",
+        "bill_date": "2026-12-11",
+        "due_date": "2026-12-26",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550015",
+        "ifsc": "XBNK0000115",
+        "lines": [
+          {
+            "description": "Courier services - 24 Nov to 7 Dec 2026",
+            "hsn_sac": "996812",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "5,000.00",
+            "amount": "5,000.00",
+            "tax_rate": "18%",
+            "tax_amount": "900.00"
+          }
+        ],
+        "subtotal": "5,000.00",
+        "tax_total": "900.00",
+        "grand_total": "5,900.00"
+      }
+    }
+  ]
+}

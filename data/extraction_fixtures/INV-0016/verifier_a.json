@@ -1,0 +1,51 @@
+{
+  "invoice_id": "INV-0016",
+  "source_file": "pdfs/bazaarline-retail_bzl-ka-88540.pdf",
+  "role": "verifier_a",
+  "model_id": "stub/verifier-a-other-provider",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 3305,
+      "output": {
+        "supplier_name": "Bazaarline Retail Private Limited",
+        "supplier_tax_id": "29AAGCB8812C1Z1",
+        "supplier_address": "Bengaluru",
+        "bill_no": "BZL-KA-88540",
+        "bill_date": "09/12/2026",
+        "due_date": "08/01/2027",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550004",
+        "ifsc": "XBNK0000104",
+        "lines": [
+          {
+            "description": "Pantry supplies",
+            "hsn_sac": "0901",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "₹6200",
+            "amount": "₹6200",
+            "tax_rate": "5%",
+            "tax_amount": "₹310"
+          },
+          {
+            "description": "Whiteboard markers, assorted colours, pack of 12",
+            "hsn_sac": "9608",
+            "qty": "2",
+            "uom": "Pack",
+            "rate": "₹480",
+            "amount": "₹960",
+            "tax_rate": "18%",
+            "tax_amount": "₹172.80"
+          }
+        ],
+        "subtotal": "₹7160",
+        "tax_total": "₹482.80",
+        "grand_total": "₹7642.80"
+      }
+    }
+  ]
+}

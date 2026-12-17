@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0009",
+  "source_file": "pdfs/voltline-electricals_ve-2026-219.pdf",
+  "role": "verifier_a",
+  "model_id": "stub/verifier-a-other-provider",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 2346,
+      "output": {
+        "supplier_name": "Voltline Electricals",
+        "supplier_tax_id": "29AAJFV9043B1Z5",
+        "supplier_address": "Bengaluru",
+        "bill_no": "VE-2026-219",
+        "bill_date": "06/12/2026",
+        "due_date": "21/12/2026",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550009",
+        "ifsc": "XBNK0000109",
+        "lines": [
+          {
+            "description": "UPS battery replacement - server room",
+            "hsn_sac": "8507",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "₹26000",
+            "amount": "₹26000",
+            "tax_rate": "18%",
+            "tax_amount": "₹4680"
+          }
+        ],
+        "subtotal": "₹26000",
+        "tax_total": "₹4680",
+        "grand_total": "₹30680"
+      }
+    }
+  ]
+}

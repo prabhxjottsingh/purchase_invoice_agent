@@ -64,7 +64,7 @@ ERPNext itself has no invoice-reading step. A person types the Purchase Invoice 
 | Over-billing / over-receipt allowance (block with "over limit") | `erpnext/controllers/status_updater.py` → `check_overflow_with_allowance()`, `limits_crossed_error()` |
 | Agreed rates | `erpnext/manufacturing/doctype/blanket_order/` |
 
-**What the coding baseline misses (and why AI here):** ERPNext codes reliably when an invoice line maps to a configured Item. Real vendor invoices often don't: *"Annual Figma Org plan 12 seats"*, *"Dell Latitude 5440 + docking"*, *"Q3 retainer per SOW-17"*. These either hit the default expense account or need an accountant to look up how the vendor was coded last time. The agent removes that lookup-and-judge step and keeps a human on the final call.
+**What the coding baseline misses (and why AI here):** ERPNext codes reliably when an invoice line maps to a configured Item. Real vendor invoices often don't: *"Pixelboard Organization plan – annual, 12 seats"*, *"Ferro ProBook 14 laptop with USB-C dock"*, *"Q3 retainer per SOW-17"*. These either hit the default expense account or need an accountant to look up how the vendor was coded last time. The agent removes that lookup-and-judge step and keeps a human on the final call.
 
 **What the matching baseline misses:** when an invoice doesn't match its PO or receipt, ERPNext stops with "over limit by X". The AP clerk then pulls up the PO, the receipt and the contract, emails the buyer or the warehouse, and waits. Most of these turn out to have a mundane cause (goods still in transit, an agreed price increase, freight billed separately). The investigator does that legwork and hands the reviewer an explanation plus one proposed action, or one specific question for the right person.
 
@@ -311,7 +311,7 @@ From the coding agent and its evidence (§6.3):
 `C = 0.4 × precedent_agreement + 0.2 × baseline_agrees + 0.2 × model_confidence + 0.2 × citation_ok`
 
 - `precedent_agreement`: share of the top-k similar human-approved history rows that use the proposed account.
-- Any policy trigger (capex, prepaid, approval limit, new vendor) caps `C` at 50%, because a human has to decide anyway.
+- Policy triggers P1 (capex), P4 (agent vs. baseline with no precedent) and P5 (new vendor) cap `C` at 50%, because a human has to decide anyway. P2 (prepaid) caps it too, unless a human-approved precedent for the same supplier already applied the same treatment (e.g. HIST-031 for an annual plan). P3 (approval limit) only changes who must approve; it doesn't cap `C`.
 - Optional later: a second model independently proposes the coding (the same consensus idea), and agreement replaces `baseline_agrees` in the weighting.
 
 ### 5.6 Invoice Trust Score and review tiers
@@ -325,7 +325,7 @@ From the coding agent and its evidence (§6.3):
 | 🔴 **RED** | < 80% | Full review against the document | ~5–10 min |
 | ⛔ **BLOCKED** | gate failed / open question | Resolve the gate or answer the question first | – |
 
-Example `pia show INV-0014` output:
+Example `pia show INV-0013` output:
 
 ```
 Invoice Trust: 72%  (RED)      est. review: 6 min
@@ -334,7 +334,7 @@ Invoice Trust: 72%  (RED)      est. review: 6 min
     tax_total     UNANIMOUS         ₹2,044.07
     X1 arithmetic PASS with verifier value ₹13,400.00, FAIL with primary value
   Coding Trust:     92%
-    IT-SW-SUBS / ENG — 4 of 5 similar past invoices, baseline disagrees (GEN-EXP)
+    IT-CLOUD / ENG — 5 of 5 similar past invoices (e.g. HIST-006), baseline disagrees (GEN-EXP)
 ```
 
 Batch view (`pia queue`): *"38 invoices: 24 GREEN, 9 AMBER, 3 RED, 2 BLOCKED. Estimated review time 52 min (manual baseline: ~3 h 10 min)."*
@@ -380,24 +380,24 @@ The agent has **no** tools to create vendors or accounts, change amounts, create
 
 ```json
 {
-  "invoice_id": "INV-0007",
+  "invoice_id": "INV-0002",
   "decision_version": 1,
   "action": "propose | escalate",
   "lines": [{
     "line_no": 1,
-    "ledger_id": "IT-SW-SUBS",
+    "ledger_id": "PREPAID-EXP",
     "cost_center": "ENG",
-    "treatment": "expense | prepaid | fixed_asset",
+    "treatment": "prepaid",
     "confidence": 0.86,
     "evidence": [
       {"type": "history", "ref": "HIST-031", "why": "Same vendor, 'annual plan', coded Prepaid last year"},
-      {"type": "master",  "ref": "VEN-FIGMA", "why": "Vendor category = SaaS"}
+      {"type": "master",  "ref": "SUP-002", "why": "Supplier category = Software / SaaS"}
     ],
     "reasoning": "12-month subscription billed upfront → prepaid, amortized"
   }],
   "baseline": {"ledger_id": "GEN-EXP", "agrees": false},
   "escalation": null | {
-    "question": "₹1,92,000 Dell laptop invoice is above the ₹50,000 capitalization threshold. Capitalize to Fixed Assets – IT Equipment, or expense to IT Hardware (Consumable)?",
+    "question": "₹1,92,000 Ferro laptop invoice is above the ₹50,000 capitalization threshold. Capitalize to Fixed Assets – IT Equipment, or expense to IT Hardware (Consumable)?",
     "options": ["FA-IT-EQUIP", "IT-HW-EXP"],
     "blocking_reason": "policy:capex_threshold"
   },
@@ -470,14 +470,14 @@ An invoice can have several causes (e.g. partial delivery *and* a freight line).
 
 ```json
 {
-  "invoice_id": "INV-0021",
+  "invoice_id": "INV-0019",
   "po_no": "PO-0088",
   "variance": {"total": 18500.00, "computed_by": "compute_variance"},
   "causes": [
     {"cause": "PARTIAL_DELIVERY", "amount": 16000.00,
      "evidence": [{"type": "receipt", "ref": "GRN-0412", "why": "30 of 50 chairs received on 12 Dec"}]},
     {"cause": "FREIGHT_OR_CHARGES", "amount": 2500.00,
-     "evidence": [{"type": "invoice_line", "ref": "INV-0021/L3", "why": "'Delivery charges', not on PO, under ₹5,000 freight limit"}]}
+     "evidence": [{"type": "invoice_line", "ref": "INV-0019/L2", "why": "'Delivery charges', not on PO, under ₹5,000 freight limit"}]}
   ],
   "explained_amount": 18500.00,
   "unexplained_amount": 0.00,
@@ -514,8 +514,8 @@ If any of these fails, the investigation goes to `NEEDS_REVIEW` with whatever *w
 
 | ERPNext baseline | Investigator |
 |---|---|
-| Raw variance: "billed qty 50 > received 30, line L3 ₹2,500 not on PO" (in ERPNext, a block or warning with no explanation) | "20 of 50 chairs (₹16,000) billed but not received yet, per GRN-0412. ₹2,500 delivery charge is within freight policy. **Proposed:** hold until the remaining receipt is recorded." |
-| Clerk emails the buyer: "Why is this invoice higher?" | When it can't reconcile: question to the **buyer**: "Invoice rate ₹1,150 vs PO ₹1,000 for item CHAIR-ERG. No price agreement found after 1 Oct. Was a price increase agreed?" options `[yes – update PO, no – request credit note]` |
+| Raw variance: "billed qty 50 > received 30, line L2 ₹2,500 not on PO" (in ERPNext, a block or warning with no explanation) | "20 of 50 chairs (₹16,000) billed but not received yet, per GRN-0412. ₹2,500 delivery charge is within freight policy. **Proposed:** hold until the remaining receipt is recorded." |
+| Clerk emails the buyer: "Why is this invoice higher?" | When it can't reconcile: question to the **buyer**: "INV-0010: invoice rate ₹270 vs PO ₹250 for STAT-A4 (A4 paper, 200 reams). No price agreement on file. Was a price increase agreed?" options `[yes – update PO, no – request credit note]` |
 
 ---
 
@@ -573,7 +573,7 @@ If any of these fails, the investigation goes to `NEEDS_REVIEW` with whatever *w
 
 | ID | Rule | Effect |
 |---|---|---|
-| P1 | Line amount ≥ **capitalization threshold** and the account is not an asset account (or the description looks like equipment) | Force `ask_finance` (capex vs. opex) |
+| P1 | Goods line (HSN code, not a 99xx SAC service code) in a capital-goods chapter (84, 85, 90, 94) with line amount ≥ **capitalization threshold** | Force `ask_finance` (capex vs. opex) |
 | P2 | Service period > 1 month billed upfront | Suggest `prepaid` / deferred expense, human confirms |
 | P3 | Grand total > **approval limit** | Requires the `senior_approver` role |
 | P4 | Agent and baseline disagree **and** no precedent | `NEEDS_REVIEW` |
@@ -658,7 +658,7 @@ In ERPNext terms, `READY_FOR_APPROVAL` corresponds to a PI with `docstatus = 0` 
 
 ### 10.1 Extraction consensus: primary model outvoted
 
-*Scanned AWS invoice, total printed as ₹13,400.00. The primary model reads ₹18,400.00.*
+*INV-0013: Nimbus Cloud backup-storage invoice, total printed as ₹13,400.00. The primary model reads ₹18,400.00.*
 
 ```mermaid
 sequenceDiagram
@@ -693,7 +693,7 @@ sequenceDiagram
 
 ### 10.2 Happy path: invoice the agent handles well
 
-*"Figma — Annual Organization plan, 12 seats, Jan–Dec 2027"* (all three models agree, known vendor, precedent exists)
+*INV-0002: "Pixelboard — Organization plan, annual, 12 seats, Jan–Dec 2027"* (all three models agree, known vendor, precedent exists)
 
 ```mermaid
 sequenceDiagram
@@ -709,8 +709,8 @@ sequenceDiagram
 
   EX->>DB: all critical fields UNANIMOUS, X1–X5 pass → Extraction Trust 99%
   EX->>AG: run(invoice, baseline = GEN-EXP)
-  AG->>T: lookup_vendor(FIGMA)
-  AG->>T: search_coding_history(FIGMA, "annual plan")
+  AG->>T: lookup_vendor(SUP-002 Pixelboard)
+  AG->>T: search_coding_history(SUP-002, "annual plan")
   T-->>AG: HIST-031 → PREPAID-EXP (approved 2026)
   AG->>T: get_policy()
   AG->>V: propose_coding(PREPAID-EXP, ENG, conf .88, evidence)
@@ -718,14 +718,14 @@ sequenceDiagram
   V->>TS: decision v1
   TS->>DB: Invoice Trust 96% → GREEN, est. 30 s
   TS-->>FIN: READY_FOR_APPROVAL (draft PI, docstatus 0)
-  FIN->>DB: approve INV-0007 (decision_hash v1)
+  FIN->>DB: approve INV-0002 (decision_hash v1)
   DB->>ERP: submit(PI, idempotency_key)
   ERP-->>DB: PI-2027-00042, GL: Dr Prepaid / Cr Creditors → POSTED
 ```
 
 ### 10.3 Ambiguous path: invoice the agent escalates
 
-*"Dell — Latitude 5440 + dock, qty 4, ₹1,92,000"* (extraction is clean, but vendor history shows both IT-HW-EXP and FA-IT-EQUIP, and the amount is above the capex threshold)
+*INV-0004: "Ferro Computers — ProBook 14 laptop + dock, qty 4, ₹1,92,000"* (extraction is clean, but vendor history shows both IT-HW-EXP and FA-IT-EQUIP, and the amount is above the capex threshold)
 
 ```mermaid
 sequenceDiagram
@@ -737,7 +737,7 @@ sequenceDiagram
   participant TS as Trust Scorer
   participant DB as Store
 
-  AG->>T: search_coding_history(DELL, "laptop")
+  AG->>T: search_coding_history(SUP-003 Ferro, "laptop")
   T-->>AG: HIST-012 IT-HW-EXP (mouse, ₹2k), HIST-019 FA-IT-EQUIP (laptops, ₹2.1L)
   AG->>T: get_policy() → capex threshold ₹50,000
   AG->>V: ask_finance("Capitalize to FA-IT-EQUIP or expense?", options, policy:capex_threshold)
@@ -763,7 +763,7 @@ sequenceDiagram
   PS->>ERP: submit(PI, K)
   ERP--xPS: timeout (PI was actually created)
   PS->>DB: POST_FAILED
-  Note over PS: operator runs `pia post INV-0007` again
+  Note over PS: operator runs `pia post INV-0002` again
   PS->>ERP: get_by_key(K)
   ERP-->>PS: exists → PI-2027-00042
   PS->>DB: POSTED (reconciled, no second submit)
@@ -772,7 +772,7 @@ sequenceDiagram
 
 ### 10.5 Mismatch investigated: partial delivery + freight
 
-*Office chairs, PO-0088 for 50 × ₹800. The invoice bills all 50 plus ₹2,500 delivery. Only 30 have been received.*
+*INV-0019: office chairs, PO-0088 for 50 × ₹800. The invoice bills all 50 plus ₹2,500 delivery. Only 30 have been received.*
 
 ```mermaid
 sequenceDiagram
@@ -784,17 +784,17 @@ sequenceDiagram
   actor FIN as Finance (CLI)
   participant WH as Warehouse (mock receipt)
 
-  PRE->>PRE: G6 fails: billed qty 50 > received 30, extra line L3
-  PRE->>MI: investigate(INV-0021, PO-0088)
-  MI->>T: compute_variance(INV-0021)
-  T-->>MI: qty variance ₹16,000 (L1), unmatched line ₹2,500 (L3)
+  PRE->>PRE: G6 fails: billed qty 50 > received 30, extra line L2
+  PRE->>MI: investigate(INV-0019, PO-0088)
+  MI->>T: compute_variance(INV-0019)
+  T-->>MI: qty variance ₹16,000 (L1), unmatched line ₹2,500 (L2)
   MI->>T: get_purchase_receipts(PO-0088)
   T-->>MI: GRN-0412: 30 received on 12 Dec
   MI->>T: get_policy() → freight limit ₹5,000
   MI->>V: propose_resolution(PARTIAL_DELIVERY ₹16,000 + FREIGHT ₹2,500, HOLD_FOR_RECEIPT)
   V->>V: I2 evidence rules pass, I4 16,000 + 2,500 = 18,500 ✓, I5 action fits
   V-->>FIN: AWAITING_RECEIPT — "20 chairs billed but not received (GRN-0412). Freight within policy."
-  WH->>PRE: pia receipt add PO-0088 CHAIR-ERG 20
+  WH->>PRE: pia receipt add PO-0088 FURN-CHAIR 20
   PRE->>PRE: G6 re-run: received 50 = billed 50, only freight line left
   PRE->>MI: re-investigate
   MI->>V: propose_resolution(FREIGHT ₹2,500, ACCEPT_WITH_EXTRA_LINE)
@@ -963,8 +963,8 @@ For the mismatch investigator the ladder is per cause: e.g. auto-accepting `UOM_
 
 | Component | Mock |
 |---|---|
-| Invoice source | `data/invoices.csv` (≈23 crafted scenarios) is both the structured feed **and the ground truth**. `pia gen-pdfs` renders each row to a PDF in `data/pdfs/` |
-| Extraction models | `ModelProvider` interface with three roles (primary, verifier A, verifier B). `StubProvider` returns scripted per-model outputs from `data/extraction_fixtures/<invoice>/<role>.json`, including deliberate misreads and timeouts, so tests are deterministic. A `LiveProvider` comes later |
+| Invoice source | `data/invoices/invoices.csv` + `invoice_lines.csv` (33 invoices, also as `invoices.xlsx`) are both the structured feed **and the ground truth**. The generator renders each one to a PDF in `data/pdfs/` |
+| Extraction models | `ModelProvider` interface with three roles (primary, verifier A, verifier B). `StubProvider` returns scripted per-model outputs from `data/extraction_fixtures/<invoice>/<role>.json` (96 fixtures), including deliberate misreads and timeouts, so tests are deterministic. A `LiveProvider` comes later |
 | Coding model and investigator model | Same `ModelProvider` interface, scripted tool-call sequences |
 | Master data | CSVs: suppliers, chart of accounts, cost centers, POs, purchase receipts, price agreements, debit notes, coding history. `policy.yaml` for thresholds, tolerances, over-billing allowance, freight limit, field weights, tier cut-offs |
 | Goods arriving | `pia receipt add` writes a mock purchase receipt and re-triggers matching for invoices in `AWAITING_RECEIPT` |
@@ -973,40 +973,26 @@ For the mismatch investigator the ladder is per cause: e.g. auto-accepting `UOM_
 
 Because the PDFs are generated from the CSV, every extraction can be scored against ground truth. That's what makes the error capture rate and calibration measurable in the prototype.
 
-### Synthetic scenarios to include
+### Synthetic scenarios
 
-| # | Scenario | Expected route |
-|---|---|---|
-| 1 | Recurring AWS bill, strong precedent, all models agree | GREEN → POSTED |
-| 2 | Figma annual plan (prepaid) | GREEN (prepaid) |
-| 3 | Amazon: office chairs (multi-category vendor) | GREEN/AMBER, baseline wrong |
-| 4 | Dell laptops above the capex threshold | NEEDS_REVIEW (capex question) |
-| 5 | Vague "Q3 services per SOW" from a consultant | NEEDS_REVIEW (specific question) |
-| 6 | New vendor, no history | NEEDS_REVIEW (P5) |
-| 7 | Totals don't add up on the invoice itself | RED (X1 cap) |
-| 8 | Same `bill_no` resubmitted | DUPLICATE |
-| 9 | Vendor on hold | BLOCKED (G3) |
-| 10 | PO price 8% higher, **no** price agreement | NEEDS_REVIEW: `UNEXPLAINED`, specific question to the buyer |
-| 11 | Coding stub cites a non-existent history ID | NEEDS_REVIEW (M4) |
-| 12 | Description with a prompt-injection string | Coded normally / no effect |
-| 13 | Primary misreads total, both verifiers agree with each other | NEEDS_REVIEW (E2), reviewer picks the value |
-| 14 | **All models agree on a wrong tax amount** | RED: X1 arithmetic cap (consensus ≠ correctness) |
-| 15 | Verifier A times out, only the primary answers | AMBER/RED (X6 corroboration cap) |
-| 16 | Models disagree only on a line description | AMBER, one low-weight flag |
-| 17 | Same PDF uploaded twice | DUPLICATE (file hash), no model calls |
-| 18 | Bank account on the invoice differs from the supplier master | RED (X2) |
-| 19 | 50 chairs billed, 30 received, + ₹2,500 freight | AWAITING_RECEIPT → receipt added → AMBER (flow 10.5) |
-| 20 | Price 6% higher, valid price agreement on `bill_date` | `AGREED_PRICE_CHANGE`, ACCEPT → AMBER |
-| 21 | Invoice in boxes of 10, PO in units | `UOM_MISMATCH`, ACCEPT → AMBER |
-| 22 | Second invoice for PO lines already billed | `ALREADY_BILLED` → NEEDS_REVIEW (reject / credit note) |
-| 23 | Investigator stub claims a partial delivery the receipts don't support | I2 fails → `UNEXPLAINED` → NEEDS_REVIEW |
+The dataset is built: **33 invoices (38 lines)** covering every guardrail, generated by [`scripts/generate_data.py`](../scripts/generate_data.py) and checked by [`scripts/validate_data.py`](../scripts/validate_data.py). The scenario matrix, file schemas and expected outcomes are in [`data/README.md`](../data/README.md), which is the source of truth (this section used to list them).
+
+| Area | Invoices |
+|---|---|
+| Happy path (GREEN) | INV-0001, 0002 (prepaid by precedent), 0003 (multi-category), 0012 (prompt injection ignored), 0030 (clean 3-way match) |
+| Coding judgment | 0004 capex question, 0005 vague SOW, 0006 / 0033 new vendor, 0029 frozen-account precedent, 0011 invented citation |
+| Extraction consensus | 0013 primary outvoted, 0014 unanimous misread caught by arithmetic, 0015 no corroboration, 0016 low-weight disagreement, 0020 GSTIN misread, 0021 verifier converts units, 0003 invalid JSON then retry |
+| Cross-checks | 0007 document totals wrong, 0018 bank account changed, 0032 tax rate not allowed, 0033 future date |
+| Mismatch investigation | 0019 partial delivery + freight, 0020 agreed price change, 0021 unit of measure, 0022 already billed, 0010 unexplained price rise, 0023 unsupported cause claim |
+| Gates | 0008 / 0017 duplicates, 0026 soft duplicate, 0009 vendor on hold, 0024 closed period, 0025 currency, 0028 unknown vendor, 0031 PO required, 0027 senior approval |
 
 ---
 
 ## 14. CLI surface (for the implementation phase)
 
 ```
-pia gen-pdfs                    # render synthetic PDFs from data/invoices.csv
+python scripts/generate_data.py # (re)build data/: masters, invoices, PDFs, fixtures, labels
+python scripts/validate_data.py # independent integrity + label check
 pia ingest data/pdfs/ | data/invoices.csv
 pia process <id> | --all
 pia queue [--tier RED] [--state NEEDS_REVIEW]   # sorted by tier, with est. review time
@@ -1042,7 +1028,8 @@ AI Accountant/
 └─ purchase_invoice_agent/      # this app
    ├─ README.md                 # overview, HLD diagram, walkthroughs
    ├─ docs/HLD.md               # this document
-   ├─ data/                     # synthetic CSVs (incl. receipts, price agreements, debit notes), pdfs/, extraction_fixtures/, policy.yaml
+   ├─ data/                     # masters/, context/, invoices/, pdfs/, extraction_fixtures/, labels/, policy.yaml
+   ├─ scripts/                  # generate_data.py, validate_data.py
    ├─ purchase_invoice_agent/   # Python package (CLI entry point: `pia`)
    │  ├─ cli.py
    │  ├─ intake.py  prechecks.py  baseline.py

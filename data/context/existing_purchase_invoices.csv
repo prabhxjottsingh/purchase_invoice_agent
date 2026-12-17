@@ -1,0 +1,6 @@
+pinv_no,supplier_id,bill_no,bill_date,posting_date,po_no,po_line_no,description,net_amount,tax_rate,tax_amount,grand_total,ledger_id,cost_center,docstatus
+PINV-2026-00981,SUP-001,NCS/2026/1021,2026-11-01,2026-11-03,,,"Cloud hosting - compute and storage, October 2026",84000.00,18,15120.00,99120.00,IT-CLOUD,ENG,1
+PINV-2026-01002,SUP-011,SWM/0412,2026-11-03,2026-11-05,PO-0095,1,Inbound freight - October 2026,18000.00,18,3240.00,21240.00,FREIGHT-IN,OPS,1
+PINV-2026-01040,SUP-015,CC-7781,2026-12-08,2026-12-09,,,Courier services - 24 Nov to 7 Dec 2026,5000.00,18,900.00,5900.00,POSTAGE-COURIER,ADMIN,1
+PINV-2026-00701,SUP-008,QS-4980,2026-08-02,2026-08-04,,,"A4 copier paper, 75 gsm, ream x 100",25000.00,12,3000.00,28000.00,OFFICE-SUPPLIES,ADMIN,1
+PINV-2026-00744,SUP-014,ALS-INV-88120,2026-08-20,2026-08-22,,,"PCR reagent kit, 96 reactions x 20",20000.00,12,2400.00,22400.00,LAB-CONSUMABLES,LAB,1

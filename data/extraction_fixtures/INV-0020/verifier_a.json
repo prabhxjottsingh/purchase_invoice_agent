@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0020",
+  "source_file": "pdfs/apex-lab-supplies_als-inv-90412.pdf",
+  "role": "verifier_a",
+  "model_id": "stub/verifier-a-other-provider",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 3853,
+      "output": {
+        "supplier_name": "Apex Lab Supplies Private Limited",
+        "supplier_tax_id": "29AADCA9901J1Z8",
+        "supplier_address": "Bengaluru",
+        "bill_no": "ALS-INV-90412",
+        "bill_date": "01/12/2026",
+        "due_date": "31/12/2026",
+        "currency": "INR",
+        "po_no": "PO-0093",
+        "bank_account": "001205550014",
+        "ifsc": "XBNK0000114",
+        "lines": [
+          {
+            "description": "PCR reagent kit, 96 reactions",
+            "hsn_sac": "3822",
+            "qty": "40",
+            "uom": "Nos",
+            "rate": "₹1060",
+            "amount": "₹42400",
+            "tax_rate": "12%",
+            "tax_amount": "₹5088"
+          }
+        ],
+        "subtotal": "₹42400",
+        "tax_total": "₹5088",
+        "grand_total": "₹47488"
+      }
+    }
+  ]
+}

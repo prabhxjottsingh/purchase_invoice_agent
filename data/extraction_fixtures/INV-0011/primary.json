@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0011",
+  "source_file": "pdfs/linkway-telecom-ltd_ltl-bb-2026-12-7731.pdf",
+  "role": "primary",
+  "model_id": "stub/primary-vision-large",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 2270,
+      "output": {
+        "supplier_name": "Linkway Telecom Ltd",
+        "supplier_tax_id": "29AABCL6634G1Z2",
+        "supplier_address": "Bengaluru",
+        "bill_no": "LTL/BB/2026/12/7731",
+        "bill_date": "2026-12-01",
+        "due_date": "2026-12-15",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550013",
+        "ifsc": "XBNK0000113",
+        "lines": [
+          {
+            "description": "Broadband 300 Mbps - December 2026",
+            "hsn_sac": "998422",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "4,999.00",
+            "amount": "4,999.00",
+            "tax_rate": "18%",
+            "tax_amount": "899.82"
+          }
+        ],
+        "subtotal": "4,999.00",
+        "tax_total": "899.82",
+        "grand_total": "5,898.82"
+      }
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0025",
+  "source_file": "pdfs/brightpath-software-inc_bps-2026-1204.pdf",
+  "role": "primary",
+  "model_id": "stub/primary-vision-large",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 4188,
+      "output": {
+        "supplier_name": "Brightpath Software Inc",
+        "supplier_tax_id": "",
+        "supplier_address": "Austin, TX",
+        "bill_no": "BPS-2026-1204",
+        "bill_date": "2026-12-04",
+        "due_date": "2027-01-03",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "US-ACH-77120045",
+        "ifsc": "",
+        "lines": [
+          {
+            "description": "Analytics seat licence - December 2026, 5 seats",
+            "hsn_sac": "997331",
+            "qty": "5",
+            "uom": "Seat",
+            "rate": "4,200.00",
+            "amount": "21,000.00",
+            "tax_rate": "0%",
+            "tax_amount": "0.00"
+          }
+        ],
+        "subtotal": "21,000.00",
+        "tax_total": "0.00",
+        "grand_total": "21,000.00"
+      }
+    }
+  ]
+}

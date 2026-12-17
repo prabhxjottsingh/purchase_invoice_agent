@@ -7,7 +7,7 @@ An AI accounting agent that takes a vendor invoice (PDF or a structured CSV/Exce
 - **AI mismatch investigation:** when an invoice doesn't match its PO or goods receipt, an agent works out *why* (partial delivery, agreed price change, freight line, unit of measure, already billed) and proposes one action, or asks the buyer / warehouse one specific question. Code checks that its explanation adds up to the variance before anyone sees it.
 - **Guardrails:** models can only propose. Deterministic code validates amounts and ledger IDs, a human approves every posting to the (mock) ERP, everything is logged, and reprocessing never double-posts.
 
-> Status: **design phase.** Code comes next. See the full design in [docs/HLD.md](docs/HLD.md).
+> Status: **design done, synthetic data built.** Agent code comes next. Full design: [docs/HLD.md](docs/HLD.md) · dataset: [data/README.md](data/README.md).
 
 ## Repository context
 
@@ -151,7 +151,7 @@ Every proposal goes through the blue guardrails (ledger and cost-center validity
 
 ### Ambiguous invoice (orange, A1–A4)
 
-Example: *Dell, 4 × Latitude laptops, ₹1,92,000.* Past invoices from Dell were coded both as IT expense and as fixed assets, and the amount is above the capex threshold.
+Example: *INV-0004, Ferro Computers, 4 × ProBook 14 laptops, ₹1,92,000.* Past invoices from Ferro were coded both as IT expense and as fixed assets, and the amount is above the capex threshold.
 
 1. **A1:** the coding agent doesn't guess. It calls `ask_finance`: *"Capitalize to Fixed Assets – IT Equipment, or expense to IT Hardware?"*, with the past invoices it found as evidence.
 2. **A2:** guardrails record decision v1 (escalate). The router puts the invoice in `NEEDS_REVIEW` and the question appears in the review queue.
@@ -196,11 +196,12 @@ The full component diagram, state machine, sequence flows and data model are in 
 
 | Doc | Contents |
 |---|---|
+| [data/README.md](data/README.md) | Synthetic dataset: files, schemas, the 33-scenario matrix with expected outcomes, how to regenerate and validate |
 | [docs/HLD.md](docs/HLD.md) | Design principles, ERPNext mapping (with source references), workflow map, components, extraction ensemble and trust score, coding agent, mismatch investigator, guardrails, state machine, sequence flows, data model, autonomy ladder and eval metrics, test scenarios, CLI, next steps |
 
 ## Roadmap
 
-1. Synthetic data (invoices CSV as ground truth, PDFs rendered from it, per-model extraction fixtures, masters, coding history, policy)
+1. ~~Synthetic data~~ ✅ done: 33 invoices, PDFs, Excel, 96 extraction fixtures, masters, context, labels. See [data/README.md](data/README.md)
 2. Store, audit log, state machine, Mock ERP with idempotency
 3. Extraction ensemble, consensus engine, cross-checks
 4. Pre-checks and baseline coder

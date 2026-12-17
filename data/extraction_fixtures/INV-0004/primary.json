@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0004",
+  "source_file": "pdfs/ferro-computers_fc-24-11907.pdf",
+  "role": "primary",
+  "model_id": "stub/primary-vision-large",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 1311,
+      "output": {
+        "supplier_name": "Ferro Computers Pvt Ltd",
+        "supplier_tax_id": "29AABCF2290R1Z4",
+        "supplier_address": "Bengaluru",
+        "bill_no": "FC-24-11907",
+        "bill_date": "2026-12-08",
+        "due_date": "2027-01-07",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550003",
+        "ifsc": "XBNK0000103",
+        "lines": [
+          {
+            "description": "Ferro ProBook 14 laptop (i7, 16 GB, 512 GB) with USB-C dock",
+            "hsn_sac": "8471",
+            "qty": "4",
+            "uom": "Nos",
+            "rate": "48,000.00",
+            "amount": "1,92,000.00",
+            "tax_rate": "18%",
+            "tax_amount": "34,560.00"
+          }
+        ],
+        "subtotal": "1,92,000.00",
+        "tax_total": "34,560.00",
+        "grand_total": "2,26,560.00"
+      }
+    }
+  ]
+}

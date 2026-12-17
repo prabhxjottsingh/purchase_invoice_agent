@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0010",
+  "source_file": "pdfs/quill-stationers_qs-5521.pdf",
+  "role": "verifier_b",
+  "model_id": "stub/verifier-b-ocr-layout-parser",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 2753,
+      "output": {
+        "supplier_name": "QUILL STATIONERS",
+        "supplier_tax_id": "29ACZPQ1180D1Z8",
+        "supplier_address": "Bengaluru",
+        "bill_no": "QS-5521",
+        "bill_date": "1 Dec 2026",
+        "due_date": "31 Dec 2026",
+        "currency": "INR",
+        "po_no": "PO-0090",
+        "bank_account": "001205550008",
+        "ifsc": "XBNK0000108",
+        "lines": [
+          {
+            "description": "A4 copier paper, 75 gsm, ream",
+            "hsn_sac": "4802",
+            "qty": "200",
+            "uom": "Nos",
+            "rate": "Rs. 270.00",
+            "amount": "Rs. 54,000.00",
+            "tax_rate": "12%",
+            "tax_amount": "Rs. 6,480.00"
+          }
+        ],
+        "subtotal": "Rs. 54,000.00",
+        "tax_total": "Rs. 6,480.00",
+        "grand_total": "Rs. 60,480.00"
+      }
+    }
+  ]
+}

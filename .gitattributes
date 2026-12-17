@@ -1,0 +1,14 @@
+# Normalize text files, but keep generated data byte-exact on every platform
+* text=auto
+
+# Generated dataset: LF everywhere so files hash the same on Windows/macOS/Linux
+data/** text eol=lf
+*.csv text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+*.mmd text eol=lf
+
+# Binary: never touch line endings
+*.pdf binary
+*.xlsx binary
+*.png binary

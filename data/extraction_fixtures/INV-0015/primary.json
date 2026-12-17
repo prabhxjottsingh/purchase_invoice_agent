@@ -1,0 +1,41 @@
+{
+  "invoice_id": "INV-0015",
+  "source_file": "pdfs/pixelboard-india_pxb-inv-2026-3390.pdf",
+  "role": "primary",
+  "model_id": "stub/primary-vision-large",
+  "prompt_version": "extract-v1",
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "ok",
+      "latency_ms": 2818,
+      "output": {
+        "supplier_name": "Pixelboard India Pvt Ltd",
+        "supplier_tax_id": "29AAHCP7310Q1ZB",
+        "supplier_address": "Bengaluru",
+        "bill_no": "PXB-INV-2026-3390",
+        "bill_date": "2026-12-12",
+        "due_date": "2026-12-27",
+        "currency": "INR",
+        "po_no": "",
+        "bank_account": "001205550002",
+        "ifsc": "XBNK0000102",
+        "lines": [
+          {
+            "description": "Pixelboard plugin marketplace - November 2026",
+            "hsn_sac": "997331",
+            "qty": "1",
+            "uom": "Nos",
+            "rate": "6,500.00",
+            "amount": "6,500.00",
+            "tax_rate": "18%",
+            "tax_amount": "1,170.00"
+          }
+        ],
+        "subtotal": "6,500.00",
+        "tax_total": "1,170.00",
+        "grand_total": "7,670.00"
+      }
+    }
+  ]
+}
