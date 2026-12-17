@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "purchase-invoice-agent"
+version = "0.1.0"
+description = "AI accounting agent: vendor invoice to an ERPNext-style posted Purchase Invoice, with guardrails and human approval"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.6",
+    "typer>=0.12",
+    "pyyaml>=6.0",
+    "openpyxl>=3.1",
+    "rich>=13",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+data = ["reportlab>=4.0"]   # only needed to regenerate the synthetic PDFs
+
+[project.scripts]
+pia = "purchase_invoice_agent.cli:app"
+
+[tool.setuptools.packages.find]
+include = ["purchase_invoice_agent*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

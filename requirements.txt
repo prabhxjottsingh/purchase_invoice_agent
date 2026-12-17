@@ -1,3 +1,2 @@
-reportlab>=4.0
-openpyxl>=3.1
-pyyaml>=6.0
+# Installs the app, the test runner and the PDF renderer used by scripts/generate_data.py
+-e .[dev,data]

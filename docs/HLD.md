@@ -611,18 +611,22 @@ stateDiagram-v2
   RECEIVED --> REJECTED_INPUT: G1 schema fail (structured row)
   RECEIVED --> EXTRACTING: PDF
   RECEIVED --> PRECHECKED: structured row passes G1–G6
+  RECEIVED --> NEEDS_REVIEW: structured row, G2 / G4b soft fail
+  RECEIVED --> BLOCKED: structured row, G3 / G5 / G7
   RECEIVED --> INVESTIGATING: structured row, G6 match fails
 
   EXTRACTING --> NEEDS_REVIEW: E2 critical conflict (supplier / total)
   EXTRACTING --> PRECHECKED: consensus + cross-checks done, G3–G6 pass
   EXTRACTING --> INVESTIGATING: G6 three-way match fails
   EXTRACTING --> BLOCKED: G3 vendor hold / G5 closed period / G7 PO required
+  EXTRACTING --> DUPLICATE: G4 once the extracted bill_no is known
 
   INVESTIGATING --> PRECHECKED: reconciled, action ACCEPT / ACCEPT_WITH_EXTRA_LINE
   INVESTIGATING --> AWAITING_RECEIPT: reconciled, action HOLD_FOR_RECEIPT
   INVESTIGATING --> NEEDS_REVIEW: ask_party / credit note / reject / unreconciled
   AWAITING_RECEIPT --> INVESTIGATING: receipt recorded → re-match
   AWAITING_RECEIPT --> NEEDS_REVIEW: hold older than N days
+  AWAITING_RECEIPT --> REJECTED: goods never arrive / human rejects
 
   PRECHECKED --> AGENT_RUNNING: process
   AGENT_RUNNING --> READY_FOR_APPROVAL: proposal valid → trust scored (GREEN / AMBER / RED)
@@ -636,6 +640,7 @@ stateDiagram-v2
 
   READY_FOR_APPROVAL --> NEEDS_REVIEW: human edits (approval reset)
   READY_FOR_APPROVAL --> APPROVED: human approves (bound to decision hash)
+  APPROVED --> NEEDS_REVIEW: edit after approval (approval invalidated)
   READY_FOR_APPROVAL --> REJECTED
 
   APPROVED --> POSTING: post
