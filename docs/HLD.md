@@ -94,6 +94,8 @@ ERPNext itself has no invoice-reading step. A person types the Purchase Invoice 
 
 ## 4. Component architecture
 
+> **One-page summary:** the submission's one-page HLD (autonomous zone, where decisions and approvals are stored, the ambiguous-invoice and posting-retry paths, mocked parts) is in the [README](../README.md#high-level-design-one-page), with its source in [diagrams/hld.mmd](diagrams/hld.mmd) and a rendered [PNG](diagrams/hld.png). The diagram below is the detailed component view.
+
 ```mermaid
 flowchart LR
   subgraph SRC["Invoice Source  [MOCK]"]

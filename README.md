@@ -19,91 +19,162 @@ AI Accountant/
 
 The app runs standalone against a **Mock ERP** that mirrors ERPNext's Purchase Invoice contract (`docstatus` 0 → 1, `bill_no`, GL Entry: Dr expense / Cr Creditors). A real `ERPNextAdapter` can replace it later without touching the agent or guardrails.
 
-## High-level design
+## High-level design (one page)
+
+> Source: [docs/diagrams/hld.mmd](docs/diagrams/hld.mmd) · rendered image: [PNG](docs/diagrams/hld.png) / [SVG](docs/diagrams/hld.svg) (fallback if Mermaid doesn't render)
 
 ```mermaid
-flowchart LR
-  subgraph SRC["Invoice Source [MOCK]"]
-    PDF[/"invoice PDFs"/]
-    CSV[/"invoices.csv / .xlsx"/]
-  end
-  subgraph MD["Master & Context Data [MOCK, read-only]"]
-    VEN[(Suppliers)]
-    COA[(Chart of Accounts)]
-    PO[(Purchase Orders)]
-    GRN[(Receipts · price agreements ·<br/>debit notes)]
-    HIST[(Coding History)]
-    POL[(Policy)]
-  end
-  subgraph CORE["Purchase Invoice Agent (CLI)"]
-    direction TB
-    ING["Intake & Snapshot<br/>file-hash dedupe"]
-    subgraph EX["Extraction Ensemble"]
-      direction LR
-      P1["Primary LLM [STUB]"]
-      V1["Verifier A [STUB]"]
-      V2["Verifier B, on demand [STUB]"]
-    end
-    CON["Consensus + Cross-checks<br/>field agreement · arithmetic ·<br/>supplier master · tax · PO"]
-    PRE["Pre-checks + three-way match<br/>vendor hold · duplicate bill_no ·<br/>period · PO / receipt"]
-    subgraph MI["Mismatch Investigator — autonomous zone"]
-      direction TB
-      MLLM["LLM [STUB]"]
-      MTOOLS["Read-only tools<br/>compute_variance · receipts · agreements"]
-      MOUT["propose_resolution · ask_party"]
-      MLLM <--> MTOOLS
-      MLLM --> MOUT
-    end
-    subgraph AG["Coding Agent — autonomous zone"]
-      direction TB
-      LLM["LLM [STUB]"]
-      TOOLS["Read-only tools"]
-      OUT["propose_coding · ask_finance"]
-      LLM <--> TOOLS
-      LLM --> OUT
-    end
-    VAL["Guardrail engine (deterministic)<br/>incl. reconciliation check"]
-    TS["Trust Scorer<br/>Extraction × Coding × Investigation<br/>= Invoice Trust %"]
-    RT{"Router / state machine"}
-    REV["Human review (CLI)<br/>sorted by tier · approve · edit · answer"]
-    POST["Posting service (idempotent)"]
-  end
-  subgraph ERP["Mock ERPNext [MOCK]"]
-    PI[(Purchase Invoice + GL Entries)]
-    IDK[(Idempotency keys)]
-  end
-  subgraph STORE["System of record (SQLite)"]
-    EXR[(Extraction runs + consensus)]
-    DEC[(Decisions + trust scores)]
-    APR[(Edits & approvals)]
-    EVT[(Append-only audit events)]
+%%{init: {"flowchart": {"wrappingWidth": 330, "nodeSpacing": 40, "rankSpacing": 45}}}%%
+flowchart TB
+  classDef mock fill:#f5f5f5,stroke:#666,stroke-width:1.5px,stroke-dasharray:6 4,color:#222
+  classDef ai fill:#e6f4ea,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+  classDef det fill:#e8f0fe,stroke:#1a73e8,stroke-width:1.5px,color:#0d47a1
+  classDef human fill:#fff3e0,stroke:#ef6c00,stroke-width:2px,color:#e65100
+  classDef store fill:#f3e5f5,stroke:#7b1fa2,stroke-width:1.5px,color:#4a148c
+
+
+  SRC[/"① Invoice source [MOCK]<br/>synthetic PDFs · invoices.csv"/]:::mock
+
+  subgraph Z1["AGENT AUTONOMOUS ZONE · reads and proposes · no write access"]
+    EXT["② Extraction ensemble<br/>primary + verifier LLMs [MOCK stubs]"]:::ai
   end
 
-  PDF --> ING --> EX
-  CSV --> ING
-  P1 & V1 & V2 --> CON
-  CON -- critical conflict --> RT
+  CON["③ Consensus + cross-checks<br/>field agreement · arithmetic · supplier master"]:::det
+  PRE["④ Pre-checks + three-way match<br/>vendor hold · duplicate bill_no · period · PO / receipt"]:::det
+
+  subgraph Z2["AGENT AUTONOMOUS ZONE · reads and proposes · no write access"]
+    direction LR
+    MI["④b Mismatch investigator [MOCK stub]<br/>propose_resolution · ask_party"]:::ai
+    CA["⑤ Coding agent [MOCK stub]<br/>propose_coding · ask_finance"]:::ai
+    TOOLS["Read-only tools"]:::ai
+  end
+
+  MD[("Master & context data [MOCK CSV]<br/>suppliers · CoA · POs · receipts ·<br/>price agreements · coding history · policy")]:::mock
+
+  GR["⑥ Guardrails + reconciliation check<br/>ledger · cost center · policy · citations · amounts"]:::det
+  TS["⑦ Trust scorer<br/>Extraction × Coding × Investigation → % → tier"]:::det
+  RT{"⑧ Router /<br/>state machine"}:::det
+  RQ["⑨ Finance review (CLI)<br/>approve · edit · answer · reject<br/>every posting needs approval"]:::human
+  PS["⑩ Posting service<br/>only caller of submit · key K"]:::det
+
+  subgraph ERP["Mock ERPNext [MOCK]"]
+    direction LR
+    PI[("Purchase Invoice<br/>+ GL Entries")]:::mock
+    IDK[("Idempotency keys<br/>unique K")]:::mock
+  end
+
+  subgraph SOR["SYSTEM OF RECORD (SQLite)"]
+    direction TB
+    DEC[("Decisions + investigations<br/>versioned · decision_hash ·<br/>evidence · tool calls · trust %")]:::store
+    APR[("Approvals + edits<br/>bound to decision_hash")]:::store
+    INV[("Invoices + state")]:::store
+    EVT[("Audit events · append-only, hash-chained<br/>every component writes here")]:::store
+  end
+
+  %% main path: 0-11
+  SRC --> EXT
+  EXT -->|"blind readings"| CON
   CON --> PRE
-  PRE -- "match ok / no PO" --> AG
-  PRE -- match fails --> MI
-  MOUT --> VAL
-  VAL -- "reconciled: accept" --> AG
-  VAL -- "hold for receipt / question" --> RT
-  TOOLS -.reads.-> MD
-  MTOOLS -.reads.-> MD
-  OUT --> VAL --> TS --> RT
-  RT -- "GREEN / AMBER / RED draft" --> REV
-  RT -- "BLOCKED / question" --> REV
-  REV -- edit / answer --> VAL
-  REV -- approve --> POST
-  POST <--> IDK
-  POST --> PI
-  REV -- approved coding --> HIST
-  CON -.-> EXR
-  TS -.-> DEC
-  REV -.-> APR
-  CORE -.every step.-> EVT
+  PRE -->|"match fails"| MI
+  PRE -->|"match ok"| CA
+  MI -->|"resolution"| GR
+  CA -->|"proposal"| GR
+  GR --> TS
+  TS --> RT
+  RT -->|"draft PI, docstatus 0, tier"| RQ
+  RQ -->|"approve"| PS
+  PS -->|"submit(PI, K)"| PI
+
+  %% tools: 12-13
+  MI <-.-> TOOLS
+  CA <-.-> TOOLS
+  %% 14
+  TOOLS -.->|"reads"| MD
+
+  %% ambiguous: 15-18
+  CA ==>|"A1 ask_finance"| GR
+  GR ==>|"A2 NEEDS_REVIEW + question"| RT
+  RT ==>|"A2 question"| RQ
+  RQ ==>|"A3 answer → re-validate · decision v2 · A4 approve"| GR
+
+  %% retry: 19-22
+  PS -->|"R1 state POSTING first"| INV
+  PI -.->|"R2 timeout"| PS
+  PS -->|"R3 retry: look up K"| IDK
+  IDK -->|"R4 found → same PI no. → POSTED"| PS
+
+  %% storage: 23-24
+  GR -.->|"decision v1, v2"| DEC
+  RQ -.->|"approval"| APR
+
+  linkStyle 15,16,17,18 stroke:#ef6c00,stroke-width:3px,color:#e65100
+  linkStyle 19,20,21,22 stroke:#c62828,stroke-width:2.5px,color:#b71c1c
+
+  style Z1 fill:#f1f8f2,stroke:#2e7d32,stroke-width:2px,stroke-dasharray:3 3,color:#1b5e20
+  style Z2 fill:#f1f8f2,stroke:#2e7d32,stroke-width:2px,stroke-dasharray:3 3,color:#1b5e20
+  style ERP fill:#fafafa,stroke:#666,stroke-dasharray:6 4,color:#222
+  style SOR fill:#faf5fc,stroke:#7b1fa2,color:#4a148c
 ```
+
+| Legend | Meaning |
+|---|---|
+| 🟩 Green box, dotted green zone | **AI, runs on its own.** Reads data and proposes. Has no write access to anything |
+| 🟦 Blue box | **Deterministic code.** Decides what a proposal becomes |
+| 🟧 Orange box | **Human** (finance reviewer, CLI) |
+| 🟪 Purple cylinder | **Stored record** in the system of record |
+| Dashed grey border, `[MOCK]` | **Mocked component** |
+| Black arrows ①–⑩ | Main path, intake to posting |
+| Orange thick arrows A1–A4 | **Ambiguous invoice** path |
+| Red arrows R1–R4 | **Posting retry** path |
+
+### What the agent can do on its own (green zone)
+
+| On its own | Never, by design |
+|---|---|
+| Read the invoice with several models and compare the readings | Write to any store, draft or ERP (no write tools) |
+| Look up suppliers, chart of accounts, POs, receipts, price agreements, coding history, policy | Change an amount: amounts come only from the verified reading |
+| Investigate a PO / receipt mismatch and propose a resolution | Approve, submit or post |
+| Propose an account, cost center and treatment, with evidence | Contact a supplier, change a PO, create a vendor or account |
+| Decide to look up more context, or stop and ask one specific question | Cite a record it didn't actually retrieve |
+
+Every proposal goes through the blue guardrails (ledger and cost-center validity, policy, citation check, reconciliation of mismatch explanations) before it can become a draft, and a human approves every posting.
+
+### Where decisions and approvals are stored
+
+| Record | Store | What makes it trustworthy |
+|---|---|---|
+| Agent decisions (coding, mismatch resolutions) with evidence, tool calls and trust % | **Decisions + investigations** | Versioned (v1 agent, v2 after a human edit) with a `decision_hash` |
+| Human approvals and edits | **Approvals + edits** | Each approval is bound to one `decision_hash`. Any later edit invalidates it |
+| Invoice state (`NEEDS_REVIEW`, `APPROVED`, `POSTING`, `POSTED` …) | **Invoices + state** | Only the router and posting service change it |
+| Every step: source file hash, each model's reading, tool calls, checks, edits, approval, posting | **Audit events** | Append-only and hash-chained, so `pia audit <id>` can replay what happened and tampering shows up |
+| Posted documents and idempotency keys | **Mock ERPNext** `[MOCK]` | Unique key K per invoice |
+
+### Ambiguous invoice (orange, A1–A4)
+
+Example: *Dell, 4 × Latitude laptops, ₹1,92,000.* Past invoices from Dell were coded both as IT expense and as fixed assets, and the amount is above the capex threshold.
+
+1. **A1:** the coding agent doesn't guess. It calls `ask_finance`: *"Capitalize to Fixed Assets – IT Equipment, or expense to IT Hardware?"*, with the past invoices it found as evidence.
+2. **A2:** guardrails record decision v1 (escalate). The router puts the invoice in `NEEDS_REVIEW` and the question appears in the review queue.
+3. **A3:** the reviewer answers. The answer is re-validated by the same guardrails (humans can't bypass ledger rules either), stored as decision v2 with a diff, and re-scored.
+4. **A4:** the reviewer approves decision v2. The approval is stored against v2's hash, then the invoice follows the main path to posting. The answer is added to coding history for next time.
+
+The same orange route handles the other ambiguous cases: models disagreeing on a critical field (the reviewer picks the right value), and a mismatch the investigator can't fully explain (one question to the buyer or warehouse).
+
+### Posting retry (red, R1–R4)
+
+1. **R1:** before calling the ERP, the posting service sets the state to `POSTING` with idempotency key K = hash(company, supplier, invoice number).
+2. **R2:** the ERP call times out. The Purchase Invoice may or may not have been created.
+3. **R3:** on retry (`pia post <id>` again, or reprocessing the same invoice), the service **first looks up K** in the ERP instead of submitting.
+4. **R4:** K is found, so it records the existing PI number and moves to `POSTED`. There is no second submit. Running `process` or `post` on a `POSTED` invoice is a logged no-op.
+
+### Mocked components
+
+| Mocked | Stands in for |
+|---|---|
+| Invoice source: synthetic PDFs + `invoices.csv` | Email / upload inbox. The CSV is also the ground truth for testing |
+| LLM stubs (extraction primary + verifiers, mismatch investigator, coding agent) | Hosted or local models. Scripted, repeatable responses |
+| Master & context data CSVs | ERPNext Supplier, Account, Cost Center, Purchase Order, Purchase Receipt, Blanket Order, past invoices |
+| Mock ERPNext | ERPNext Purchase Invoice draft / submit and GL Entries (a real adapter can replace it) |
 
 ### Invoice Trust Score
 
@@ -119,12 +190,7 @@ flowchart LR
 - **Investigation Trust** = 1.0 when the invoice matches its PO and receipt. Lower when a mismatch had to be explained (0.9 if fully reconciled), so any mismatched invoice is at most AMBER and the reviewer always sees the explanation.
 - **Invoice Trust** = Extraction × Coding × Investigation. Treated as a heuristic until it's calibrated against reviewer outcomes. Every posting still needs human approval.
 
-### Paths through the system
-
-- **Primary model misreads a number:** verifiers disagree on a critical field, a tie-break verifier runs, arithmetic picks a side, and the reviewer confirms one value before coding continues.
-- **PO / receipt mismatch:** instead of a raw "variance", the investigator explains it (e.g. "20 of 50 chairs not received yet, freight ₹2,500 within policy"). Code checks the explanation adds up, then the invoice is held until the goods arrive, accepted for coding, or sent to the buyer with one question.
-- **Ambiguous coding:** the agent calls `ask_finance` with a specific question (e.g. capex vs. opex). The human's answer is re-validated and re-scored, then it waits for approval.
-- **Posting retry:** state moves to `POSTING` before the ERP call. A retry first looks up the idempotency key in the ERP and reconciles to the existing PI instead of submitting again. Extraction is served from cache, so reprocessing costs nothing.
+The full component diagram, state machine, sequence flows and data model are in [docs/HLD.md](docs/HLD.md).
 
 ## Documents
 

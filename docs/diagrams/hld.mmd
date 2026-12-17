@@ -1,0 +1,90 @@
+%%{init: {"flowchart": {"wrappingWidth": 330, "nodeSpacing": 40, "rankSpacing": 45}}}%%
+flowchart TB
+  classDef mock fill:#f5f5f5,stroke:#666,stroke-width:1.5px,stroke-dasharray:6 4,color:#222
+  classDef ai fill:#e6f4ea,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+  classDef det fill:#e8f0fe,stroke:#1a73e8,stroke-width:1.5px,color:#0d47a1
+  classDef human fill:#fff3e0,stroke:#ef6c00,stroke-width:2px,color:#e65100
+  classDef store fill:#f3e5f5,stroke:#7b1fa2,stroke-width:1.5px,color:#4a148c
+
+
+  SRC[/"① Invoice source [MOCK]<br/>synthetic PDFs · invoices.csv"/]:::mock
+
+  subgraph Z1["AGENT AUTONOMOUS ZONE · reads and proposes · no write access"]
+    EXT["② Extraction ensemble<br/>primary + verifier LLMs [MOCK stubs]"]:::ai
+  end
+
+  CON["③ Consensus + cross-checks<br/>field agreement · arithmetic · supplier master"]:::det
+  PRE["④ Pre-checks + three-way match<br/>vendor hold · duplicate bill_no · period · PO / receipt"]:::det
+
+  subgraph Z2["AGENT AUTONOMOUS ZONE · reads and proposes · no write access"]
+    direction LR
+    MI["④b Mismatch investigator [MOCK stub]<br/>propose_resolution · ask_party"]:::ai
+    CA["⑤ Coding agent [MOCK stub]<br/>propose_coding · ask_finance"]:::ai
+    TOOLS["Read-only tools"]:::ai
+  end
+
+  MD[("Master & context data [MOCK CSV]<br/>suppliers · CoA · POs · receipts ·<br/>price agreements · coding history · policy")]:::mock
+
+  GR["⑥ Guardrails + reconciliation check<br/>ledger · cost center · policy · citations · amounts"]:::det
+  TS["⑦ Trust scorer<br/>Extraction × Coding × Investigation → % → tier"]:::det
+  RT{"⑧ Router /<br/>state machine"}:::det
+  RQ["⑨ Finance review (CLI)<br/>approve · edit · answer · reject<br/>every posting needs approval"]:::human
+  PS["⑩ Posting service<br/>only caller of submit · key K"]:::det
+
+  subgraph ERP["Mock ERPNext [MOCK]"]
+    direction LR
+    PI[("Purchase Invoice<br/>+ GL Entries")]:::mock
+    IDK[("Idempotency keys<br/>unique K")]:::mock
+  end
+
+  subgraph SOR["SYSTEM OF RECORD (SQLite)"]
+    direction TB
+    DEC[("Decisions + investigations<br/>versioned · decision_hash ·<br/>evidence · tool calls · trust %")]:::store
+    APR[("Approvals + edits<br/>bound to decision_hash")]:::store
+    INV[("Invoices + state")]:::store
+    EVT[("Audit events · append-only, hash-chained<br/>every component writes here")]:::store
+  end
+
+  %% main path: 0-11
+  SRC --> EXT
+  EXT -->|"blind readings"| CON
+  CON --> PRE
+  PRE -->|"match fails"| MI
+  PRE -->|"match ok"| CA
+  MI -->|"resolution"| GR
+  CA -->|"proposal"| GR
+  GR --> TS
+  TS --> RT
+  RT -->|"draft PI, docstatus 0, tier"| RQ
+  RQ -->|"approve"| PS
+  PS -->|"submit(PI, K)"| PI
+
+  %% tools: 12-13
+  MI <-.-> TOOLS
+  CA <-.-> TOOLS
+  %% 14
+  TOOLS -.->|"reads"| MD
+
+  %% ambiguous: 15-18
+  CA ==>|"A1 ask_finance"| GR
+  GR ==>|"A2 NEEDS_REVIEW + question"| RT
+  RT ==>|"A2 question"| RQ
+  RQ ==>|"A3 answer → re-validate · decision v2 · A4 approve"| GR
+
+  %% retry: 19-22
+  PS -->|"R1 state POSTING first"| INV
+  PI -.->|"R2 timeout"| PS
+  PS -->|"R3 retry: look up K"| IDK
+  IDK -->|"R4 found → same PI no. → POSTED"| PS
+
+  %% storage: 23-24
+  GR -.->|"decision v1, v2"| DEC
+  RQ -.->|"approval"| APR
+
+  linkStyle 15,16,17,18 stroke:#ef6c00,stroke-width:3px,color:#e65100
+  linkStyle 19,20,21,22 stroke:#c62828,stroke-width:2.5px,color:#b71c1c
+
+  style Z1 fill:#f1f8f2,stroke:#2e7d32,stroke-width:2px,stroke-dasharray:3 3,color:#1b5e20
+  style Z2 fill:#f1f8f2,stroke:#2e7d32,stroke-width:2px,stroke-dasharray:3 3,color:#1b5e20
+  style ERP fill:#fafafa,stroke:#666,stroke-dasharray:6 4,color:#222
+  style SOR fill:#faf5fc,stroke:#7b1fa2,color:#4a148c
