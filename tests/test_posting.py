@@ -13,7 +13,7 @@ CODING = {"lines": [{"line_no": 1, "ledger_id": "IT-CLOUD", "cost_center": "ENG"
 
 @pytest.fixture
 def approved(store, data_dir):
-    """INV-0001 taken through the lifecycle to APPROVED by hand (the agents arrive in later steps)."""
+    """INV-0001 taken to APPROVED by hand, bypassing the agent, to test posting in isolation."""
     ingest_structured(store, data_dir / "invoices")
     iid = "INV-0001"
     store.set_supplier(iid, "SUP-001")

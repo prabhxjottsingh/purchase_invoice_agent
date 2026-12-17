@@ -9,7 +9,9 @@
 >
 > Everything external (ERP, models, invoice source) is mocked.
 >
-> **Relationship to ERPNext:** ERPNext (`../../erpnext`, upstream `frappe/erpnext`, `develop`) is the **reference** for the accounting workflow, field names and validations. It is not modified. This app runs standalone against a **Mock ERP** that copies the ERPNext Purchase Invoice contract (`docstatus`, `bill_no`, GL Entry shape). That keeps the prototype runnable without a Frappe bench, and a later `ERPNextAdapter` (REST: `POST /api/resource/Purchase Invoice`, then submit) can replace the mock with no change to the agent or guardrails.
+> **Implemented in this repository:** the full structured-feed pipeline (intake, pre-checks, three-way match, coding agent, guardrails, trust score, human review, idempotent posting, audit trail). §5 (extraction ensemble) and §7 (mismatch investigator) are specified designs; the dataset includes their inputs and fixtures.
+>
+> **Relationship to ERPNext:** ERPNext (`../../erpnext`, upstream `frappe/erpnext`, `develop`) is the **reference** for the accounting workflow, field names and validations. It is not modified. This app runs standalone against a **Mock ERP** that copies the ERPNext Purchase Invoice contract (`docstatus`, `bill_no`, GL Entry shape). That keeps the prototype runnable without a Frappe bench, and an `ERPNextAdapter` (REST: `POST /api/resource/Purchase Invoice`, then submit) can replace the mock behind the same `ERP` interface with no change to the agent or guardrails.
 
 ---
 
@@ -18,7 +20,7 @@
 1. **The model proposes, code disposes.** LLMs only produce *proposals* (extracted fields, coding). Deterministic code decides whether a proposal can move forward.
 2. **Don't trust one model's reading of money.** Amounts, invoice numbers and supplier identity are accepted automatically only when independent models agree **and** deterministic cross-checks (arithmetic, supplier master, PO) pass.
 3. **Consensus is evidence, not proof.** Models can agree on the same wrong value. Arithmetic and master-data checks are independent of the models and can cap the trust score, whatever the agreement.
-4. **Trust drives review effort, never skips review (yet).** The trust score decides *how much* a human needs to look at. In the prototype every posting is still approved by a human.
+4. **Trust drives review effort; it doesn't skip review.** The trust score decides *how much* a human needs to look at. Every posting is approved by a human; §12 sets out the evidence that would justify more autonomy.
 5. **The coding agent never touches money.** It picks accounts. Amounts come only from the verified extraction or the structured source.
 6. **Mirror ERPNext's document lifecycle.** The system can only create **Draft** Purchase Invoices (`docstatus = 0`, no GL impact). Only a human approval can trigger **Submit** (`docstatus = 1`), which is what creates GL Entries.
 7. **Escalate with a question, not a shrug.** Every escalation says *what* is uncertain and *which answer* would resolve it.
@@ -314,7 +316,7 @@ When the baseline only fell back to the company default account (no Item, so no 
 
 - `precedent_agreement`: share of the top-k similar human-approved history rows that use the proposed account.
 - Policy triggers P1 (capex), P4 (agent vs. baseline with no precedent) and P5 (new vendor) cap `C` at 50%, because a human has to decide anyway. P2 (prepaid) caps it too, unless a human-approved precedent for the same supplier already applied the same treatment (e.g. HIST-031 for an annual plan). P3 (approval limit) only changes who must approve; it doesn't cap `C`.
-- Optional later: a second model independently proposes the coding (the same consensus idea), and agreement replaces `baseline_agrees` in the weighting.
+- Possible extension: a second model independently proposes the coding (the same consensus idea), and agreement replaces `baseline_agrees` in the weighting.
 
 ### 5.6 Invoice Trust Score and review tiers
 
@@ -973,7 +975,7 @@ For the mismatch investigator the ladder is per cause: e.g. auto-accepting `UOM_
 | Component | Mock |
 |---|---|
 | Invoice source | `data/invoices/invoices.csv` + `invoice_lines.csv` (33 invoices, also as `invoices.xlsx`) are both the structured feed **and the ground truth**. The generator renders each one to a PDF in `data/pdfs/` |
-| Extraction models | `ModelProvider` interface with three roles (primary, verifier A, verifier B). `StubProvider` returns scripted per-model outputs from `data/extraction_fixtures/<invoice>/<role>.json` (96 fixtures), including deliberate misreads and timeouts, so tests are deterministic. A `LiveProvider` comes later |
+| Extraction models | `ModelProvider` interface with three roles (primary, verifier A, verifier B). `StubProvider` returns scripted per-model outputs from `data/extraction_fixtures/<invoice>/<role>.json` (96 fixtures), including deliberate misreads and timeouts, so tests are deterministic. A hosted-model provider plugs into the same interface |
 | Coding model and investigator model | Same `ModelProvider` interface, scripted tool-call sequences |
 | Master data | CSVs: suppliers, chart of accounts, cost centers, POs, purchase receipts, price agreements, debit notes, coding history. `policy.yaml` for thresholds, tolerances, over-billing allowance, freight limit, field weights, tier cut-offs |
 | Goods arriving | `pia receipt add` writes a mock purchase receipt and re-triggers matching for invoices in `AWAITING_RECEIPT` |
@@ -997,25 +999,34 @@ The dataset is built: **33 invoices (38 lines)** covering every guardrail, gener
 
 ---
 
-## 14. CLI surface (for the implementation phase)
+## 14. CLI surface
 
 ```
-python scripts/generate_data.py # (re)build data/: masters, invoices, PDFs, fixtures, labels
-python scripts/validate_data.py # independent integrity + label check
-pia ingest data/pdfs/ | data/invoices.csv
-pia process <id> | --all
-pia queue [--tier RED] [--state NEEDS_REVIEW]   # sorted by tier, with est. review time
-pia show <id>                   # trust breakdown, flagged fields per model, investigation, decision, evidence, tool calls
-pia receipt add <po> <item> <qty>   # mock goods receipt; re-matches invoices in AWAITING_RECEIPT
-pia resolve <id> --field grand_total --value 13400.00 --reason "..." --user priya
-pia answer <id> --option FA-IT-EQUIP --cc ENG --user priya
-pia edit <id> --line 1 --ledger X --reason "..." --user priya
+python scripts/generate_data.py   # (re)build data/: masters, invoices, PDFs, fixtures, labels
+python scripts/validate_data.py   # independent integrity + label check
+pia init [--reset]                # create the system of record, seed the mock ERP
+pia ingest [folder | file.xlsx]   # structured feed; safe to re-run
+pia process [<id> ...]            # pre-checks, three-way match, coding agent, guardrails, trust score
+pia queue [--state NEEDS_REVIEW]  # state, tier, findings
+pia show <id>                     # findings, baseline, decision + evidence, trust breakdown, tool calls, approval, posting
+pia answer <id> --ledger FA-IT-EQUIP [--cc ENG] --user priya --reason "..."
+pia edit <id> --line 1 [--ledger X] [--cc Y] --reason "..." --user priya
 pia approve <id> --user ravi
-pia approve --tier GREEN --user ravi            # bulk approve (L1, disabled until calibrated)
 pia reject <id> --reason "..." --user ravi
-pia post <id>                   # idempotent
-pia audit <id>                  # full replayable timeline
-pia eval                        # extraction accuracy, error capture, calibration, coding vs baseline, mismatch causes
+pia post <id> [--simulate timeout_after_commit]   # idempotent; fault injection for the retry path
+pia audit [<id>]                  # replayable timeline + hash-chain verification
+pia erp                           # documents in the mock ERP
+pia states                        # the lifecycle
+```
+
+Commands that belong to the extraction-ensemble and investigator designs (§5, §7):
+
+```
+pia ingest data/pdfs/             # PDF path: extraction ensemble + consensus
+pia resolve <id> --field grand_total --value 13400.00 --reason "..." --user priya
+pia receipt add <po> <item> <qty> # mock goods receipt; re-matches invoices in AWAITING_RECEIPT
+pia approve --tier GREEN --user ravi   # bulk approve, once the trust score is calibrated (L1)
+pia eval                          # extraction accuracy, error capture, calibration, coding vs. baseline, mismatch causes
 ```
 
 ---
@@ -1029,26 +1040,30 @@ pia eval                        # extraction accuracy, error capture, calibratio
 
 ---
 
-## 16. Proposed repo layout (later)
+## 16. Repository layout
 
 ```
 AI Accountant/
-├─ erpnext/                     # upstream reference (frappe/erpnext), untouched
-└─ purchase_invoice_agent/      # this app
-   ├─ README.md                 # overview, HLD diagram, walkthroughs
-   ├─ docs/HLD.md               # this document
-   ├─ data/                     # masters/, context/, invoices/, pdfs/, extraction_fixtures/, labels/, policy.yaml
-   ├─ scripts/                  # generate_data.py, validate_data.py
-   ├─ purchase_invoice_agent/   # Python package (CLI entry point: `pia`)
-   │  ├─ cli.py
-   │  ├─ intake.py  prechecks.py  baseline.py
-   │  ├─ extraction/ (ensemble.py, consensus.py, crosschecks.py, normalize.py)
-   │  ├─ trust.py               # extraction, coding, investigation trust, tiers, calibration
-   │  ├─ matching.py            # three-way match, compute_variance
-   │  ├─ agent/ (loop.py, coding_tools.py, investigator_tools.py, reconcile.py, schemas.py)
-   │  ├─ providers/ (base.py, stub.py, live.py)
-   │  ├─ guardrails.py  router.py  drafts.py  review.py
-   │  ├─ posting.py  erp/{mock_erp.py, erpnext_adapter.py (later)}
-   │  └─ store.py  audit.py
-   └─ tests/                    # scenario tests with stub providers, idempotency, consensus, calibration
+├─ erpnext/                         # upstream reference (frappe/erpnext), untouched
+└─ purchase_invoice_agent/          # this app
+   ├─ README.md                     # overview, one-page HLD, walkthroughs
+   ├─ docs/
+   │  ├─ HLD.md                     # this document
+   │  ├─ DEMO.md                    # terminal captures of a full run
+   │  ├─ diagrams/                  # one-page HLD (Mermaid source, PNG, SVG)
+   │  └─ demo/                      # captured SVG screens
+   ├─ data/                         # masters/, context/, invoices/, pdfs/, extraction_fixtures/, labels/,
+   │                                # policy.yaml, agent_fixtures.json, SCENARIOS.md
+   ├─ scripts/                      # generate_data.py, validate_data.py, demo.ps1, capture_demo.py
+   ├─ purchase_invoice_agent/       # Python package (CLI entry point: `pia`)
+   │  ├─ cli.py  app.py  config.py
+   │  ├─ models.py  masterdata.py  invoices.py  intake.py
+   │  ├─ prechecks.py  matching.py  baseline.py      # gates, three-way match, ERPNext baseline
+   │  ├─ agent/ (loop.py, tools.py, schemas.py)      # coding agent: tool loop + read-only tools
+   │  ├─ providers/ (base.py, stub.py)               # model interface + deterministic stub
+   │  ├─ coding.py  guardrails.py  trust.py  text.py
+   │  ├─ review.py  posting.py  state.py  store.py   # human review, idempotent posting, lifecycle, system of record
+   │  └─ erp/ (base.py, mock_erp.py)                 # ERP contract + mock ERPNext
+   └─ tests/                        # 106 tests: answer-key comparisons, guardrails, review flow, posting retry,
+                                    # audit chain, state machine, design sync
 ```

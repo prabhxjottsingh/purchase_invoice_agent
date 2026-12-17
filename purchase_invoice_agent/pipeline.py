@@ -1,7 +1,8 @@
 """`process`: moves an invoice as far as the system can take it on its own.
 
 RECEIVED / BLOCKED -> pre-checks -> PRECHECKED -> coding agent + guardrails -> READY_FOR_APPROVAL | NEEDS_REVIEW
-(The PDF extraction stage and the mismatch investigator plug in here in later steps.)
+Extension points from the HLD: the PDF extraction ensemble runs before pre-checks (RECEIVED -> EXTRACTING),
+and the mismatch investigator handles invoices in INVESTIGATING (docs/HLD.md §5, §7).
 """
 
 from __future__ import annotations

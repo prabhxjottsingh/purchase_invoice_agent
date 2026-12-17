@@ -137,7 +137,7 @@ CREATE TABLE IF NOT EXISTS learned_history (     -- coding confirmed by an appro
     created_at     TEXT NOT NULL
 );
 
--- later steps (extraction, agents, trust) -------------------------------------
+-- agent runs, trust scores, extraction and investigation records ----------------
 CREATE TABLE IF NOT EXISTS extraction_runs (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     invoice_id     TEXT NOT NULL REFERENCES invoices(id),

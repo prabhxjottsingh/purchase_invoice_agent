@@ -7,7 +7,7 @@ An AI accounting agent that takes a vendor invoice (PDF or a structured CSV/Exce
 - **AI mismatch investigation:** when an invoice doesn't match its PO or goods receipt, an agent works out *why* (partial delivery, agreed price change, freight line, unit of measure, already billed) and proposes one action, or asks the buyer / warehouse one specific question. Code checks that its explanation adds up to the variance before anyone sees it.
 - **Guardrails:** models can only propose. Deterministic code validates amounts and ledger IDs, a human approves every posting to the (mock) ERP, everything is logged, and reprocessing never double-posts.
 
-> Status: **the agent runs end to end on the structured (CSV/Excel) feed**: intake → pre-checks and three-way match → coding agent with read-only tools → guardrails → trust score → human review and approval → idempotent posting to the mock ERP, with a hash-chained audit trail. The model is a deterministic stub (no LLM needed). PDF extraction consensus and the mismatch investigator are designed and their data is ready; they're the next steps. Full design: [docs/HLD.md](docs/HLD.md) · dataset: [data/README.md](data/README.md).
+> **What runs:** the full flow on the structured invoice feed (CSV / Excel): intake → pre-checks and three-way match → coding agent with read-only tools → guardrails → Invoice Trust Score → human review and approval → idempotent posting to the mock ERP, with a hash-chained audit trail. 106 automated tests. The model is a deterministic stub, so no API key is needed. The design ([docs/HLD.md](docs/HLD.md)) also specifies multi-model PDF extraction and a mismatch investigator, and the dataset ([data/README.md](data/README.md)) includes their inputs and fixtures.
 
 **▶ See it run: [docs/DEMO.md](docs/DEMO.md)**: terminal captures of the whole flow, from 33 invoices to posted Purchase Invoices.
 
@@ -49,7 +49,7 @@ AI Accountant/
 └─ purchase_invoice_agent/   # this app
 ```
 
-The app runs standalone against a **Mock ERP** that mirrors ERPNext's Purchase Invoice contract (`docstatus` 0 → 1, `bill_no`, GL Entry: Dr expense / Cr Creditors). A real `ERPNextAdapter` can replace it later without touching the agent or guardrails.
+The app runs standalone against a **Mock ERP** that mirrors ERPNext's Purchase Invoice contract (`docstatus` 0 → 1, `bill_no`, GL Entry: Dr expense / Cr Creditors). A real ERPNext adapter can replace it behind the same interface, without touching the agent or guardrails.
 
 ## High-level design (one page)
 
@@ -236,7 +236,7 @@ The pre-checks flag P1: HSN 8471 (computers) and a ₹1,92,000 line, above the �
 
 **What would justify more autonomy:** see HLD §12. In short: a calibrated trust score, a GREEN-tier post-review edit rate at or below 1% over 200+ invoices, and per-(supplier, account) agreement of 99% or more before any auto-submit.
 
-**Honest limits of this prototype:** the "model" is a deterministic stub that runs the real tool loop and decides from tool results; it shows the guardrails and the flow, not LLM judgement. Trust thresholds are uncalibrated heuristics. The extraction ensemble (PDF path) and the mismatch investigator are designed and have fixtures, but aren't wired in yet.
+**Scope of this prototype:** the model is a deterministic stub that runs the real tool loop and decides from tool results. It demonstrates the guardrails and the flow; a hosted LLM plugs into the same `ModelProvider` interface. Trust thresholds are starting values, to be calibrated on reviewed invoices (HLD §5.7). The running pipeline covers the structured feed; the PDF extraction ensemble (HLD §5) and the mismatch investigator (HLD §7) are specified designs, with their data and fixtures in `data/`.
 
 ## Documents
 
@@ -244,16 +244,4 @@ The pre-checks flag P1: HSN 8471 (computers) and a ₹1,92,000 line, above the �
 |---|---|
 | [docs/DEMO.md](docs/DEMO.md) | Terminal captures of a full run: processing, a handled-well and an escalated invoice, posting retry, guardrails, audit trail |
 | [data/README.md](data/README.md) | Synthetic dataset: files, schemas, the 33-scenario matrix with expected outcomes, how to regenerate and validate |
-| [docs/HLD.md](docs/HLD.md) | Design principles, ERPNext mapping (with source references), workflow map, components, extraction ensemble and trust score, coding agent, mismatch investigator, guardrails, state machine, sequence flows, data model, autonomy ladder and eval metrics, test scenarios, CLI, next steps |
-
-## Roadmap
-
-1. ~~Synthetic data~~ ✅ done: 33 invoices, PDFs, Excel, 96 extraction fixtures, masters, context, labels. See [data/README.md](data/README.md)
-2. ~~Store, audit log, state machine, Mock ERP with idempotency~~ ✅ done (step 1 of the build)
-3. Extraction ensemble, consensus engine, cross-checks
-4. ~~Pre-checks and baseline coder~~ ✅ done (step 2 of the build)
-5. ~~Coding agent (tool loop + stub provider) and guardrail engine~~ ✅ done (step 3)
-6. Three-way match ✅ (step 2), mismatch investigator and reconciliation check
-7. Trust scorer (CSV path ✅) and review / approve / answer / edit / reject / post CLI ✅ (step 3); PDF-path extraction trust comes with step 3 above
-8. Scenario tests and `pia eval` (error capture, calibration, coding vs. baseline, mismatch causes)
-9. ~~Walkthroughs and the payments / bank reconciliation / TDS note~~ ✅ (above, and HLD §15)
+| [docs/HLD.md](docs/HLD.md) | Design principles, ERPNext mapping (with source references), workflow map, components, extraction ensemble and trust score, coding agent, mismatch investigator, guardrails, state machine, sequence flows, data model, autonomy ladder and eval metrics, test scenarios, CLI, what to automate next (payments, bank reconciliation, TDS) |

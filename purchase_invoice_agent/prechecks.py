@@ -5,7 +5,7 @@ Each finding has a severity that decides the route:
   block       -> BLOCKED         (G3, G5, G7)
   review      -> NEEDS_REVIEW    (G2, G4b, X4)
   investigate -> INVESTIGATING   (G6: three-way match failed)
-  trust       -> no route change; caps Extraction Trust later (X1-X5)
+  trust       -> no route change; caps Extraction Trust in the trust score (X1-X5)
   policy      -> no route change; the coding agent and trust scorer use it (P1-P3, P5)
 Priority when several apply: duplicate > block > review > investigate.
 """

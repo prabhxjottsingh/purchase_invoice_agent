@@ -1,8 +1,8 @@
 """Invoice Trust Score (HLD §5.6): Extraction × Coding × Investigation, mapped to a review tier.
 
-This step scores the structured (CSV) path: Extraction Trust starts at 1.0 and is capped by the
+On the structured (CSV / Excel) path, Extraction Trust starts at 1.0 and is capped by the
 model-independent cross-checks (X1-X6). The PDF path's consensus-based Extraction Trust and the
-mismatch investigator's Investigation Trust plug into the same function later.
+mismatch investigator's Investigation Trust are inputs to the same `invoice_trust` function.
 """
 
 from __future__ import annotations

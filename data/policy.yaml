@@ -1,5 +1,5 @@
 # Policy configuration for the purchase invoice agent (synthetic).
-# Thresholds are placeholders to be tuned; see docs/HLD.md.
+# Thresholds are starting values, to be calibrated on reviewed invoices (docs/HLD.md §5.7).
 
 company: Kestrel Labs Pvt Ltd
 currency: INR

@@ -64,7 +64,7 @@ The full matrix, with every invoice's expected outcome, is in **[SCENARIOS.md](S
 | Mismatch investigation | Partial delivery + freight, agreed price change, unit of measure, already billed, unexplained price rise, unsupported cause claim (I2) | 0019, 0020, 0021, 0022, 0010, 0023 |
 | Gates | Hard and file duplicates, soft duplicate, supplier on hold, closed period, currency, unknown supplier, PO required, senior approval | 0008, 0017, 0026, 0009, 0024, 0025, 0028, 0031, 0027 |
 
-Expected states after `pia process` on the PDF path: 14 ready for approval, 11 needs review, 5 blocked, 2 duplicate, 1 awaiting receipt.
+Expected end states on the full design's PDF path: 14 ready for approval, 11 needs review, 5 blocked, 2 duplicate, 1 awaiting receipt. The CSV-path expectations are what `pia process` is tested against.
 
 **Baseline:** ERPNext's default-account chain codes **7 of 38** lines correctly. It's right only on itemised PO lines (e.g. INV-0030 lab supplies). Every free-text line falls back to `GEN-EXP`. That gap is what the coding agent is for.
 
@@ -72,8 +72,8 @@ Expected states after `pia process` on the PDF path: 14 ready for approval, 11 n
 
 ### Two input paths
 
-- **PDF path:** `pdfs/*.pdf` → extraction ensemble (stubbed by `extraction_fixtures/`) → consensus → the rest of the pipeline.
-- **CSV path:** `invoices/*.csv` (or `.xlsx`) used directly as a structured feed. No extraction, but cross-checks still apply.
+- **PDF path** (extraction ensemble, HLD §5): `pdfs/*.pdf` → primary and verifier models (their readings are `extraction_fixtures/`) → consensus → the rest of the pipeline.
+- **CSV path** (what `pia` runs): `invoices/*.csv` (or `.xlsx`) used directly as a structured feed. No extraction, but cross-checks still apply.
 
 `expected_outcomes.csv` gives both. They differ only where the models' readings matter (e.g. INV-0013, INV-0014).
 
@@ -109,7 +109,7 @@ Real disagreements are injected only where `expected_extraction_flags` says so.
 
 Every line carries the code printed on Indian GST invoices: **HSN** for goods, **SAC** (starting `99`) for services. This makes the capex rule deterministic: P1 fires only for goods in capital-goods chapters (84, 85, 90, 94) with a line amount of at least ₹50,000.
 
-### Stubs still needed for the agents
+### Scripted agent misbehaviour
 
 Some scenarios test a guardrail against a *misbehaving* model. The scripted behaviours are in `agent_fixtures.json` (`needs_agent_fixture` in the labels):
 

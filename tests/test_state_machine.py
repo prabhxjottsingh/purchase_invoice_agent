@@ -36,12 +36,12 @@ def test_illegal_moves_are_refused(store, frm, to):
 def test_terminal_states_and_reachability():
     assert TERMINAL == {State.POSTED, State.REJECTED, State.REJECTED_INPUT, State.DUPLICATE}
     # every state is reachable from RECEIVED
-    seen, todo = {State.RECEIVED}, [State.RECEIVED]
-    while todo:
-        for n in TRANSITIONS[todo.pop()]:
+    seen, frontier = {State.RECEIVED}, [State.RECEIVED]
+    while frontier:
+        for n in TRANSITIONS[frontier.pop()]:
             if n not in seen:
                 seen.add(n)
-                todo.append(n)
+                frontier.append(n)
     assert seen == set(State)
     # only the posting path reaches POSTED
     assert [s for s, nxt in TRANSITIONS.items() if State.POSTED in nxt] == [State.POSTING]
