@@ -34,7 +34,7 @@ State is what the invoice should reach after `pia process`, before any human act
 | 26 | INV-0026 | Coastal Courier Services | Same supplier, same total, 3 days after an already-posted invoice | G4b soft duplicate | NEEDS_REVIEW |  |  |  |
 | 27 | INV-0027 | Nimbus Cloud Services Pvt Ltd | Grand total above the approval limit | P3 senior approver | READY_FOR_APPROVAL · GREEN|AMBER |  |  |  |
 | 28 | INV-0028 | Zenith Event Management (not in master) | Supplier not in the master | G3 unknown vendor | BLOCKED |  |  |  |
-| 29 | INV-0029 | Lakeview Estates | Precedent points to a frozen account | M2 frozen ledger | NEEDS_REVIEW |  |  | yes |
+| 29 | INV-0029 | Lakeview Estates | Precedent points to a frozen account | M2 frozen ledger | NEEDS_REVIEW |  |  |  |
 | 30 | INV-0030 | Apex Lab Supplies Pvt Ltd | Clean three-way match, itemised PO invoice | happy path (baseline also right) | READY_FOR_APPROVAL · GREEN |  |  |  |
 | 31 | INV-0031 | Apex Lab Supplies Pvt Ltd | No PO, supplier not exempt from the PO requirement | G7 | BLOCKED |  |  |  |
 | 32 | INV-0032 | Linkway Telecom Ltd | Tax rate not allowed for this supplier (12% on an 18%-only template) | X3 | READY_FOR_APPROVAL · RED |  |  |  |

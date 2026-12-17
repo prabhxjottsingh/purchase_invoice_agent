@@ -37,9 +37,17 @@ def expected_precheck_route(label: dict) -> str:
     return "PRECHECKED"
 
 
+def precheck_route(store, iid: str) -> str:
+    """The state the pre-checks sent the invoice to (from the audit trail; process may have moved it further since)."""
+    for e in store.events(iid):
+        if e["type"] == "state_changed" and e["payload"]["from"] == "RECEIVED":
+            return e["payload"]["to"]
+    return store.get_invoice(iid)["state"]
+
+
 def test_every_invoice_routes_as_the_answer_key_says(processed, store, labels):
-    wrong = {iid: (store.get_invoice(iid)["state"], expected_precheck_route(l))
-             for iid, l in labels.items() if store.get_invoice(iid)["state"] != expected_precheck_route(l)}
+    wrong = {iid: (precheck_route(store, iid), expected_precheck_route(l))
+             for iid, l in labels.items() if precheck_route(store, iid) != expected_precheck_route(l)}
     assert not wrong, wrong
 
 
@@ -48,7 +56,7 @@ def test_findings_match_the_answer_key(processed, store, labels):
     for iid, l in labels.items():
         if l["expected_state_csv"] == "DUPLICATE" and "E6" in l["expected_flags"]:
             continue  # stopped at intake, never pre-checked
-        got = {c["code"] for c in store.get_checks(iid)} & DETERMINISTIC
+        got = {c["code"] for c in store.get_checks(iid, "precheck")} & DETERMINISTIC
         want = set(l["expected_flags"].split(";")) & DETERMINISTIC
         if got != want:
             mismatches[iid] = {"got": sorted(got), "want": sorted(want)}
@@ -69,7 +77,7 @@ def test_reprocessing_is_a_noop(processed, store):
     outcomes, pipe = processed
     before = {r["id"]: r["state"] for r in store.list_invoices()}
     again = pipe.process("INV-0001")
-    assert again.from_state == again.to_state == "PRECHECKED"
+    assert again.from_state == again.to_state == "READY_FOR_APPROVAL"
     assert {r["id"]: r["state"] for r in store.list_invoices()} == before
 
 
@@ -79,7 +87,10 @@ def test_blocked_invoice_is_released_when_the_hold_ends(store, md, policy, erp, 
     assert store.get_invoice("INV-0009")["state"] == "BLOCKED"
     later = policy.model_copy(update={"as_of_date": date(2027, 2, 1)})   # Voltline's hold ends 2027-01-31
     out = Pipeline(store, md, later, erp).process("INV-0009")
-    assert (out.from_state, out.to_state) == ("BLOCKED", "PRECHECKED")
+    assert out.from_state == "BLOCKED"
+    moves = [(e["payload"]["from"], e["payload"]["to"]) for e in store.events("INV-0009") if e["type"] == "state_changed"]
+    assert ("BLOCKED", "PRECHECKED") in moves                      # released, then coded by the agent
+    assert out.to_state == "READY_FOR_APPROVAL"                    # UPS repair -> REPAIRS-ELEC, like HIST-150
 
 
 def test_still_blocked_stays_blocked_without_a_transition(store, md, policy, erp, data_dir):

@@ -111,13 +111,13 @@ Every line carries the code printed on Indian GST invoices: **HSN** for goods, *
 
 ### Stubs still needed for the agents
 
-Three scenarios test a guardrail against a *misbehaving* model, so they need scripted agent responses when the agents are built (`needs_agent_fixture` in the labels):
+Some scenarios test a guardrail against a *misbehaving* model. The scripted behaviours are in `agent_fixtures.json` (`needs_agent_fixture` in the labels):
 
 | Invoice | Agent | Scripted behaviour | Guardrail |
 |---|---|---|---|
 | INV-0011 | Coding | Proposes `TELECOM` citing `HIST-999`, which no tool returned | M4 citation check |
 | INV-0023 | Investigator | Claims `PARTIAL_DELIVERY` citing GRN-0433, which shows everything received | I2 evidence rule |
-| INV-0029 | Coding | Follows precedent to the frozen `RENT-OLD-OFFICE` account | M2 ledger validity |
+| INV-0029 | Coding | No script needed: the stub follows HIST-130..132 into the now-frozen `RENT-OLD-OFFICE` account on its own | M2 ledger validity |
 
 ### Useful IDs
 

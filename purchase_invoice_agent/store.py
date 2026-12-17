@@ -104,7 +104,8 @@ CREATE TABLE IF NOT EXISTS erp_postings (
 
 CREATE TABLE IF NOT EXISTS check_results (       -- latest deterministic check results per invoice (history is in events)
     invoice_id   TEXT NOT NULL REFERENCES invoices(id),
-    code         TEXT NOT NULL,                     -- G3, G6, X2, P1, ...
+    stage        TEXT NOT NULL DEFAULT 'precheck',  -- precheck | guardrail
+    code         TEXT NOT NULL,                     -- G3, G6, X2, P1, M2, ...
     severity     TEXT NOT NULL,                     -- duplicate | block | review | investigate | trust | policy
     line_no      INTEGER,
     message      TEXT NOT NULL,
@@ -120,6 +121,20 @@ CREATE TABLE IF NOT EXISTS baseline_coding (     -- what ERPNext's default-accou
     cost_center TEXT,
     source      TEXT NOT NULL,                     -- item | item_group | company_default
     PRIMARY KEY (invoice_id, line_no)
+);
+
+CREATE TABLE IF NOT EXISTS learned_history (     -- coding confirmed by an approver; searched alongside coding_history.csv
+    hist_id        TEXT PRIMARY KEY,
+    supplier_id    TEXT NOT NULL,
+    bill_date      TEXT NOT NULL,
+    description    TEXT NOT NULL,
+    amount         TEXT NOT NULL,
+    ledger_id      TEXT NOT NULL,
+    cost_center    TEXT NOT NULL,
+    treatment      TEXT NOT NULL,
+    approved_by    TEXT NOT NULL,
+    source_invoice TEXT NOT NULL,
+    created_at     TEXT NOT NULL
 );
 
 -- later steps (extraction, agents, trust) -------------------------------------
@@ -236,6 +251,9 @@ class Store:
         self.conn = sqlite3.connect(self.path, isolation_level=None)  # explicit transactions only
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
+        if self.path != ":memory:":
+            self.conn.execute("PRAGMA journal_mode = WAL")      # durable, and far fewer fsyncs than the default
+            self.conn.execute("PRAGMA synchronous = NORMAL")
         self._depth = 0
         self.conn.executescript(SCHEMA)  # executescript commits on its own, so it runs outside tx()
         self.conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
@@ -384,17 +402,21 @@ class Store:
                 (status, pi_number, canonical_json(gl) if gl is not None else None, error, 1 if attempt else 0, now, invoice_id))
 
     # ------------------------------------------------------------------ checks & baseline
-    def replace_checks(self, invoice_id: str, checks: list[dict]) -> None:
+    def replace_checks(self, invoice_id: str, checks: list[dict], stage: str = "precheck") -> None:
         now = self.clock()
         with self.tx():
-            self.conn.execute("DELETE FROM check_results WHERE invoice_id = ?", (invoice_id,))
+            self.conn.execute("DELETE FROM check_results WHERE invoice_id = ? AND stage = ?", (invoice_id, stage))
             self.conn.executemany(
-                "INSERT INTO check_results(invoice_id, code, severity, line_no, message, details_json, created_at) VALUES (?,?,?,?,?,?,?)",
-                [(invoice_id, c["code"], c["severity"], c.get("line_no"), c["message"], canonical_json(c.get("details", {})), now) for c in checks])
+                "INSERT INTO check_results(invoice_id, stage, code, severity, line_no, message, details_json, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                [(invoice_id, stage, c["code"], c["severity"], c.get("line_no"), c["message"], canonical_json(c.get("details", {})), now)
+                 for c in checks])
 
-    def get_checks(self, invoice_id: str) -> list[dict]:
-        rows = self.conn.execute("SELECT * FROM check_results WHERE invoice_id = ? ORDER BY rowid", (invoice_id,)).fetchall()
-        return [dict(r, details=json.loads(r["details_json"])) for r in rows]
+    def get_checks(self, invoice_id: str, stage: str | None = None) -> list[dict]:
+        if stage:
+            cur = self.conn.execute("SELECT * FROM check_results WHERE invoice_id = ? AND stage = ? ORDER BY rowid", (invoice_id, stage))
+        else:
+            cur = self.conn.execute("SELECT * FROM check_results WHERE invoice_id = ? ORDER BY rowid", (invoice_id,))
+        return [dict(r, details=json.loads(r["details_json"])) for r in cur.fetchall()]
 
     def save_baseline(self, invoice_id: str, lines: list[dict]) -> None:
         with self.tx():
@@ -409,6 +431,75 @@ class Store:
         rows = self.conn.execute("SELECT id, bill_no, state FROM invoices WHERE supplier_id = ? AND id != ? AND duplicate_of IS NULL "
                                  "AND state NOT IN ('REJECTED', 'REJECTED_INPUT', 'DUPLICATE')", (supplier_id, exclude)).fetchall()
         return [dict(r) for r in rows if norm_bill_no(r["bill_no"] or "") == bill_no_norm]
+
+    # ------------------------------------------------------------------ agent runs & tool calls
+    def start_agent_run(self, invoice_id: str, agent: str, model_id: str) -> int:
+        with self.tx():
+            cur = self.conn.execute("INSERT INTO agent_runs(invoice_id, agent, model_id, status, started_at) VALUES (?,?,?,?,?)",
+                                    (invoice_id, agent, model_id, "running", self.clock()))
+            self.append_event("agent_started", {"agent_run_id": cur.lastrowid, "agent": agent, "model_id": model_id},
+                              actor=f"agent:{agent}", invoice_id=invoice_id)
+            return cur.lastrowid
+
+    def add_tool_call(self, run_id: int, seq: int, tool: str, args: dict, output) -> None:
+        with self.tx():
+            self.conn.execute("INSERT INTO tool_calls(agent_run_id, seq, tool, input_json, output_json, created_at) VALUES (?,?,?,?,?,?)",
+                              (run_id, seq, tool, canonical_json(args), canonical_json(output), self.clock()))
+
+    def finish_agent_run(self, run_id: int, status: str, steps: int) -> None:
+        with self.tx():
+            self.conn.execute("UPDATE agent_runs SET status = ?, steps = ?, finished_at = ? WHERE id = ?", (status, steps, self.clock(), run_id))
+            r = self.conn.execute("SELECT invoice_id, agent FROM agent_runs WHERE id = ?", (run_id,)).fetchone()
+            self.append_event("agent_finished", {"agent_run_id": run_id, "status": status, "steps": steps},
+                              actor=f"agent:{r['agent']}", invoice_id=r["invoice_id"])
+
+    def tool_calls(self, run_id: int) -> list[dict]:
+        rows = self.conn.execute("SELECT * FROM tool_calls WHERE agent_run_id = ? ORDER BY seq", (run_id,)).fetchall()
+        return [dict(r, args=json.loads(r["input_json"]), output=json.loads(r["output_json"])) for r in rows]
+
+    def latest_agent_run(self, invoice_id: str, agent: str = "coding") -> dict | None:
+        r = self.conn.execute("SELECT * FROM agent_runs WHERE invoice_id = ? AND agent = ? ORDER BY id DESC LIMIT 1",
+                              (invoice_id, agent)).fetchone()
+        return dict(r) if r else None
+
+    # ------------------------------------------------------------------ trust
+    def add_trust(self, invoice_id: str, decision_id: int | None, t: dict) -> None:
+        with self.tx():
+            self.conn.execute(
+                "INSERT INTO trust_scores(invoice_id, decision_id, extraction_trust, coding_trust, investigation_trust, invoice_trust, tier, "
+                "caps_json, est_review_minutes, calibration_version, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (invoice_id, decision_id, t["extraction_trust"], t["coding_trust"], t["investigation_trust"], t["invoice_trust"], t["tier"],
+                 canonical_json(t.get("caps", [])), t.get("est_review_minutes"), t.get("calibration_version", "heuristic-v1"), self.clock()))
+            self.conn.execute("UPDATE invoices SET tier = ?, updated_at = ? WHERE id = ?", (t["tier"], self.clock(), invoice_id))
+            summary = {k: t[k] for k in ("extraction_trust", "coding_trust", "investigation_trust", "invoice_trust", "tier")}
+            self.append_event("trust_scored", summary | {"caps": t.get("caps", [])}, actor="system", invoice_id=invoice_id)
+
+    def latest_trust(self, invoice_id: str) -> dict | None:
+        r = self.conn.execute("SELECT * FROM trust_scores WHERE invoice_id = ? ORDER BY id DESC LIMIT 1", (invoice_id,)).fetchone()
+        return dict(r, caps=json.loads(r["caps_json"] or "[]")) if r else None
+
+    # ------------------------------------------------------------------ human review
+    def add_review_action(self, invoice_id: str, decision_id: int | None, user: str, type_: str, diff: dict | None,
+                          reason: str | None) -> None:
+        with self.tx():
+            self.conn.execute(
+                "INSERT INTO review_actions(invoice_id, decision_id, user, type, diff_json, reason, created_at) VALUES (?,?,?,?,?,?,?)",
+                (invoice_id, decision_id, user, type_, canonical_json(diff) if diff is not None else None, reason, self.clock()))
+            self.append_event("review_action", {"type": type_, "decision_id": decision_id, "diff": diff, "reason": reason},
+                              actor=user, invoice_id=invoice_id)
+
+    # ------------------------------------------------------------------ learning from approved coding
+    def add_learned(self, rows: list[dict]) -> None:
+        now = self.clock()
+        with self.tx():
+            self.conn.executemany(
+                "INSERT OR IGNORE INTO learned_history(hist_id, supplier_id, bill_date, description, amount, ledger_id, cost_center, treatment, "
+                "approved_by, source_invoice, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                [(r["hist_id"], r["supplier_id"], r["bill_date"], r["description"], r["amount"], r["ledger_id"], r["cost_center"],
+                  r["treatment"], r["approved_by"], r["source_invoice"], now) for r in rows])
+
+    def learned_history(self) -> list[dict]:
+        return [dict(r) for r in self.conn.execute("SELECT * FROM learned_history ORDER BY hist_id")]
 
     # ------------------------------------------------------------------ source documents
     def register_source_document(self, sha256: str, path: str | None, kind: str, invoice_id: str) -> str | None:

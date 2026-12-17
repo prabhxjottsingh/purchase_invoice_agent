@@ -67,6 +67,10 @@ class Duplicates(BaseModel):
 class Coding(BaseModel):
     capitalization_threshold: Decimal
     capex_hsn_chapters: list[int]
+    capex_asset_accounts: dict[int, str]
+    default_cost_center: str
+    similarity_min: float
+    ambiguous_share_max: float
     deferred_expense_min_months: int
     step_budget: int
     history_top_k: int

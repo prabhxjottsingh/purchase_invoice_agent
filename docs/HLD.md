@@ -310,6 +310,8 @@ From the coding agent and its evidence (§6.3):
 
 `C = 0.4 × precedent_agreement + 0.2 × baseline_agrees + 0.2 × model_confidence + 0.2 × citation_ok`
 
+When the baseline only fell back to the company default account (no Item, so no real opinion), its weight moves to precedent: `C = 0.6 × precedent_agreement + 0.2 × model_confidence + 0.2 × citation_ok`. Otherwise every free-text line, which is exactly where the agent adds value, would be penalised for disagreeing with a fallback. `C` is the minimum over the invoice's lines; a human-authored decision (edit / answer) has `C = 1.0`.
+
 - `precedent_agreement`: share of the top-k similar human-approved history rows that use the proposed account.
 - Policy triggers P1 (capex), P4 (agent vs. baseline with no precedent) and P5 (new vendor) cap `C` at 50%, because a human has to decide anyway. P2 (prepaid) caps it too, unless a human-approved precedent for the same supplier already applied the same treatment (e.g. HIST-031 for an annual plan). P3 (approval limit) only changes who must approve; it doesn't cap `C`.
 - Optional later: a second model independently proposes the coding (the same consensus idea), and agreement replaces `baseline_agrees` in the weighting.

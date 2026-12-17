@@ -35,6 +35,10 @@ duplicates:
 coding:
   capitalization_threshold: 50000.00   # P1, per line amount ...
   capex_hsn_chapters: [84, 85, 90, 94] # ... for goods in capital-goods HSN chapters (SAC 99xx = services, never P1)
+  capex_asset_accounts: {84: FA-IT-EQUIP, 85: FA-IT-EQUIP, 90: FA-IT-EQUIP, 94: FA-FURNITURE}
+  default_cost_center: ADMIN          # used only when neither a PO line nor precedent gives one
+  similarity_min: 0.30                # history rows below this aren't treated as precedent
+  ambiguous_share_max: 0.60           # top account's share of precedent below this -> ask finance
   deferred_expense_min_months: 2       # P2, service period billed upfront
   step_budget: 8
   history_top_k: 5

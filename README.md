@@ -7,7 +7,7 @@ An AI accounting agent that takes a vendor invoice (PDF or a structured CSV/Exce
 - **AI mismatch investigation:** when an invoice doesn't match its PO or goods receipt, an agent works out *why* (partial delivery, agreed price change, freight line, unit of measure, already billed) and proposes one action, or asks the buyer / warehouse one specific question. Code checks that its explanation adds up to the variance before anyone sees it.
 - **Guardrails:** models can only propose. Deterministic code validates amounts and ledger IDs, a human approves every posting to the (mock) ERP, everything is logged, and reprocessing never double-posts.
 
-> Status: **design done, synthetic data built, core runtime and rule-based checks built** (store, audit log, state machine, intake, pre-checks, three-way match, ERPNext baseline, Mock ERP, idempotent posting). Agents come next. Full design: [docs/HLD.md](docs/HLD.md) · dataset: [data/README.md](data/README.md).
+> Status: **the agent runs end to end on the structured (CSV/Excel) feed**: intake → pre-checks and three-way match → coding agent with read-only tools → guardrails → trust score → human review and approval → idempotent posting to the mock ERP, with a hash-chained audit trail. The model is a deterministic stub (no LLM needed). PDF extraction consensus and the mismatch investigator are designed and their data is ready; they're the next steps. Full design: [docs/HLD.md](docs/HLD.md) · dataset: [data/README.md](data/README.md).
 
 ## Getting started
 
@@ -16,11 +16,24 @@ python -m venv .venv
 .\.venv\Scripts\pip install -r requirements.txt
 .\.venv\Scripts\pia init --reset        # create the databases, seed the mock ERP
 .\.venv\Scripts\pia ingest              # load data/invoices (CSV); also accepts the .xlsx
-.\.venv\Scripts\pia process             # pre-checks + three-way match: routes every invoice
+.\.venv\Scripts\pia process             # pre-checks, three-way match, coding agent, guardrails, trust score
 .\.venv\Scripts\pia queue               # invoices, their state and findings
 .\.venv\Scripts\pia show INV-0019       # one invoice in detail
 .\.venv\Scripts\pia audit INV-0017      # replay its audit trail and verify the hash chain
 .\.venv\Scripts\pia states              # the lifecycle
+
+# handled well: annual SaaS plan, coded to Prepaid from precedent, GREEN
+.\.venv\Scripts\pia show INV-0002
+.\.venv\Scripts\pia approve INV-0002 --user ravi
+.\.venv\Scripts\pia post INV-0002
+
+# escalated: laptops above the capex threshold, the agent asks finance
+.\.venv\Scripts\pia show INV-0004
+.\.venv\Scripts\pia answer INV-0004 --ledger FA-IT-EQUIP --user priya --reason "new-joiner laptops"
+.\.venv\Scripts\pia approve INV-0004 --user ravi
+.\.venv\Scripts\pia post INV-0004 --simulate timeout_after_commit   # ERP saves, then times out
+.\.venv\Scripts\pia post INV-0004                                   # retry: finds it, no second posting
+.\.venv\Scripts\pia erp
 .\.venv\Scripts\python -m pytest        # tests
 ```
 
@@ -209,6 +222,20 @@ The same orange route handles the other ambiguous cases: models disagreeing on a
 
 The full component diagram, state machine, sequence flows and data model are in [docs/HLD.md](docs/HLD.md).
 
+## Walkthroughs (for the follow-up)
+
+**Handled well: INV-0002, Pixelboard annual plan (₹2,16,000 + GST).**
+ERPNext's baseline would book it to *General Expenses* (no item, so the company default). The agent searches Pixelboard's history, finds HIST-031 (last year's annual plan, coded to Prepaid) and HIST-032 (extra seats, also Prepaid), and proposes `PREPAID-EXP`, treatment *prepaid*, cost center ENG, confidence 0.95. The guardrails confirm the account is postable and fits the treatment, that both citations came from tool results, and that the prepaid rule (P2) is satisfied by a same-supplier precedent. Invoice Trust is 99%, GREEN: about 30 seconds of review. After approval, it posts as Dr Prepaid ₹2,16,000, Dr Input GST ₹38,880, Cr Creditors ₹2,54,880.
+
+**Escalated: INV-0004, Ferro laptops (4 × ₹48,000).**
+The pre-checks flag P1: HSN 8471 (computers) and a ₹1,92,000 line, above the ₹50,000 capitalization threshold. The precedent conflicts: HIST-019 capitalized laptops, HIST-021 expensed one. The agent doesn't guess. It asks: *"Capitalize to FA-IT-EQUIP or expense to IT-HW-EXP?"* and cites both records. Finance answers FA-IT-EQUIP. That's re-validated as decision v2 (treatment *fixed_asset*), approved by a different person (the clerk who answered isn't an approver), and posted as Dr IT Equipment.
+
+**Why GL coding for AI, and what the baseline missed.** Free-text vendor lines don't map to ERPNext Items, so the baseline falls back to the company default. On the 15 lines the agent coded on its own, the baseline was right on 2 (the itemised PO invoice); the agent was right on all 15. Everything it couldn't settle (capex, a vague SOW, a new supplier, a frozen-account precedent) went to a person with a specific question, not a guess.
+
+**What would justify more autonomy:** see HLD §12. In short: a calibrated trust score, a GREEN-tier post-review edit rate at or below 1% over 200+ invoices, and per-(supplier, account) agreement of 99% or more before any auto-submit.
+
+**Honest limits of this prototype:** the "model" is a deterministic stub that runs the real tool loop and decides from tool results; it shows the guardrails and the flow, not LLM judgement. Trust thresholds are uncalibrated heuristics. The extraction ensemble (PDF path) and the mismatch investigator are designed and have fixtures, but aren't wired in yet.
+
 ## Documents
 
 | Doc | Contents |
@@ -222,8 +249,8 @@ The full component diagram, state machine, sequence flows and data model are in 
 2. ~~Store, audit log, state machine, Mock ERP with idempotency~~ ✅ done (step 1 of the build)
 3. Extraction ensemble, consensus engine, cross-checks
 4. ~~Pre-checks and baseline coder~~ ✅ done (step 2 of the build)
-5. Coding agent (tool loop + stub provider) and guardrail engine
+5. ~~Coding agent (tool loop + stub provider) and guardrail engine~~ ✅ done (step 3)
 6. Three-way match ✅ (step 2), mismatch investigator and reconciliation check
-7. Trust scorer and tiered review / approve / post CLI
+7. Trust scorer (CSV path ✅) and review / approve / answer / edit / reject / post CLI ✅ (step 3); PDF-path extraction trust comes with step 3 above
 8. Scenario tests and `pia eval` (error capture, calibration, coding vs. baseline, mismatch causes)
-9. Walkthroughs and the payments / bank reconciliation / TDS note
+9. ~~Walkthroughs and the payments / bank reconciliation / TDS note~~ ✅ (above, and HLD §15)

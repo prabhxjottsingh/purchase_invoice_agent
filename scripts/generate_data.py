@@ -136,6 +136,10 @@ duplicates:
 coding:
   capitalization_threshold: 50000.00   # P1, per line amount ...
   capex_hsn_chapters: [84, 85, 90, 94] # ... for goods in capital-goods HSN chapters (SAC 99xx = services, never P1)
+  capex_asset_accounts: {84: FA-IT-EQUIP, 85: FA-IT-EQUIP, 90: FA-IT-EQUIP, 94: FA-FURNITURE}
+  default_cost_center: ADMIN          # used only when neither a PO line nor precedent gives one
+  similarity_min: 0.30                # history rows below this aren't treated as precedent
+  ambiguous_share_max: 0.60           # top account's share of precedent below this -> ask finance
   deferred_expense_min_months: 2       # P2, service period billed upfront
   step_budget: 8
   history_top_k: 5
@@ -723,8 +727,8 @@ INVOICES: list[Invoice] = [
     Invoice("INV-0029", bill_no="LVE/2026/88", bill_date="2026-12-09", due_date="2026-12-24", **sup_fields("SUP-017"),
             lines=[L("Maintenance charges - old office, Indiranagar, Apr-Jun 2026 (final settlement)", 1, "Nos", 27000, 18, "RENT", "ADMIN")],
             exp=Expected("Precedent points to a frozen account", "M2 frozen ledger", "NEEDS_REVIEW", "", supplier_id="SUP-017", flags="M2",
-                         agent_fixture="coding: propose RENT-OLD-OFFICE (frozen) following HIST-130..132",
-                         notes="Answer key RENT. A real model may well follow the precedent; the ledger check must stop it.")),
+                         notes="Answer key RENT. The precedent (HIST-130..132) points to the now-frozen RENT-OLD-OFFICE; "
+                               "an agent that follows it must be stopped by the ledger check.")),
 
     Invoice("INV-0030", bill_no="ALS-INV-90460", bill_date="2026-12-08", due_date="2027-01-07", po_no="PO-0099", **sup_fields("SUP-014"),
             lines=[L("Pipette tips, 200 ul, box of 1000", 20, "Nos", 1200, 12, "LAB-CONSUMABLES", "LAB", item="LAB-TIPS", po_line=1),
@@ -1088,6 +1092,22 @@ def write_labels() -> None:
               ["invoice_id", "line_no", "description", "expected_ledger", "expected_cost_center", "expected_treatment", "baseline_ledger", "baseline_correct"], rows)
 
 
+AGENT_FIXTURES = {
+    "coding": {
+        "INV-0011": {"behaviour": "fake_citation", "ref": "HIST-999",
+                     "why": "Tests M4: the agent cites a history record no tool returned."},
+    },
+    "investigator": {
+        "INV-0023": {"behaviour": "unsupported_cause", "cause": "PARTIAL_DELIVERY", "ref": "GRN-0433",
+                     "why": "Tests I2: claims a partial delivery although GRN-0433 shows all 100 received."},
+    },
+}
+
+
+def write_agent_fixtures() -> None:
+    write_json(DATA / "agent_fixtures.json", AGENT_FIXTURES)
+
+
 def write_fixtures() -> None:
     root = DATA / "extraction_fixtures"
     if root.exists():
@@ -1280,6 +1300,7 @@ def main() -> int:
     write_invoices()
     write_labels()
     write_fixtures()
+    write_agent_fixtures()
     write_scenarios_md()
     if not args.no_pdf:
         write_pdfs()

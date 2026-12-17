@@ -157,7 +157,7 @@ def run_prechecks(inv: Invoice, invoice_id: str, store: Store, md: MasterData, p
     if inv.grand_total > policy.approval.approval_limit:
         F.append(Finding("P3", "policy", f"grand total {inv.grand_total} is above the approval limit {policy.approval.approval_limit}: "
                                          f"needs {policy.approval.senior_approver_role}"))
-    if not md.history_for(sup.supplier_id):
+    if not md.history_for(sup.supplier_id) and not any(r["supplier_id"] == sup.supplier_id for r in store.learned_history()):
         F.append(Finding("P5", "policy", f"no coding history for {sup.supplier_id}: first invoice from this supplier"))
 
     return PrecheckResult(sup, F, match)

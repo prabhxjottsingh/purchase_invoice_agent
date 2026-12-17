@@ -1,0 +1,17 @@
+{
+  "coding": {
+    "INV-0011": {
+      "behaviour": "fake_citation",
+      "ref": "HIST-999",
+      "why": "Tests M4: the agent cites a history record no tool returned."
+    }
+  },
+  "investigator": {
+    "INV-0023": {
+      "behaviour": "unsupported_cause",
+      "cause": "PARTIAL_DELIVERY",
+      "ref": "GRN-0433",
+      "why": "Tests I2: claims a partial delivery although GRN-0433 shows all 100 received."
+    }
+  }
+}

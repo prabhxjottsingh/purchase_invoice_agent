@@ -15,6 +15,7 @@ from .config import Settings
 from .erp.mock_erp import FAULTS
 from .intake import ingest_structured
 from .posting import NotPostable
+from .review import ReviewError
 
 app = typer.Typer(add_completion=False, no_args_is_help=True, help="Purchase Invoice Agent: vendor invoice to a posted Purchase Invoice.")
 console = Console()
@@ -72,7 +73,7 @@ def process(
     invoice_ids: Optional[list[str]] = typer.Argument(None, help="Invoice ids (default: every invoice that can move)"),
     user: str = typer.Option("system", "--user"),
 ):
-    """Run every step the system can do on its own (now: pre-checks and three-way match)."""
+    """Run everything the system can do on its own: pre-checks, three-way match, coding agent, guardrails, trust."""
     a = _app()
     outcomes = [a.pipeline.process(i, user) for i in invoice_ids] if invoice_ids else a.pipeline.process_all(user)
     t = Table(title=f"Processed {len(outcomes)}")
@@ -97,11 +98,13 @@ def queue(state: Optional[str] = typer.Option(None, "--state", help="Filter by s
     a = _app()
     rows = a.store.list_invoices(state.upper() if state else None)
     t = Table(title=f"Invoices ({len(rows)})")
-    for col in ("Invoice", "Supplier", "Bill no.", "Total", "State", "Findings", "Reason"):
+    for col in ("Invoice", "Supplier", "Total", "State", "Tier", "Findings", "Reason"):
         t.add_column(col, overflow="fold")
+    colour = {"GREEN": "green", "AMBER": "yellow", "RED": "red"}
     for r in rows:
         codes = " ".join(sorted({c["code"] for c in a.store.get_checks(r["id"])}))
-        t.add_row(r["id"], r["supplier_name"] or "", r["bill_no"] or "", r["grand_total"] or "", r["state"], codes, (r["state_reason"] or "")[:60])
+        tier = f"[{colour[r['tier']]}]{r['tier']}[/]" if r["tier"] in colour else ""
+        t.add_row(r["id"], r["supplier_name"] or "", r["grand_total"] or "", r["state"], tier, codes, (r["state_reason"] or "")[:60])
     console.print(t)
     a.close()
 
@@ -138,7 +141,34 @@ def show(invoice_id: str):
         console.print("ERPNext baseline coding: " + "; ".join(f"L{b['line_no']} {b['ledger_id']} ({b['source']})" for b in base))
     dec = a.store.latest_decision(invoice_id)
     if dec:
-        console.print(f"Decision v{dec['version']} by {dec['author']} ({dec['action']}) hash {dec['decision_hash'][:12]}…")
+        pl = dec["payload"]
+        console.print(f"\n[bold]Decision v{dec['version']}[/] by {dec['author']} ({dec['action']})  hash {dec['decision_hash'][:12]}…")
+        dt = Table()
+        for col in ("Line", "Account", "Cost center", "Treatment", "Conf.", "Evidence / reasoning"):
+            dt.add_column(col, overflow="fold")
+        for l in pl["lines"]:
+            ev = "; ".join(f"{e['ref']}: {e['why']}" for e in l.get("evidence", [])[:3])
+            acct = l.get("ledger_id") or f"[yellow]? {' / '.join(l.get('options', []))}[/]"
+            dt.add_row(str(l["line_no"]), acct, l.get("cost_center") or "", l.get("treatment", ""), f"{l.get('confidence', 0):.2f}",
+                       (l.get("reasoning", "") + (" | " + ev if ev else ""))[:220])
+        console.print(dt)
+        if pl.get("question"):
+            console.print(f"[yellow]Question for finance:[/] {pl['question']['text']}")
+            console.print(f"  options: {', '.join(pl['question']['options'])}   ->  pia answer {invoice_id} --ledger <ACCOUNT> --user <you>")
+    guards = a.store.get_checks(invoice_id, "guardrail")
+    if guards:
+        console.print("Guardrails: " + "; ".join(f"[yellow]{g['code']}[/] {g['message']}" for g in guards))
+    tr = a.store.latest_trust(invoice_id)
+    if tr:
+        caps = ", ".join(f"{c['code']}→{c['cap']:.0%}" for c in tr["caps"]) or "none"
+        console.print(f"[bold]Invoice Trust {tr['invoice_trust']:.0%} ({tr['tier']})[/]  = extraction {tr['extraction_trust']:.0%} × coding "
+                      f"{tr['coding_trust']:.0%} × investigation {tr['investigation_trust']:.0%}   caps: {caps}   "
+                      f"est. review {tr['est_review_minutes']} min")
+    run = a.store.latest_agent_run(invoice_id)
+    if run:
+        calls = a.store.tool_calls(run["id"])
+        console.print(f"Agent run #{run['id']} ({run['model_id']}, {run['status']}): "
+                      + " → ".join(f"{c['tool']}({', '.join(f'{k}={v}' for k, v in c['args'].items() if k != 'text')})" for c in calls))
     appr = a.store.valid_approval(invoice_id)
     console.print(f"Approval: {appr['user']} ({appr['role']})" if appr else "Approval: none valid")
     p = a.store.get_posting(invoice_id)
@@ -173,6 +203,64 @@ def audit(invoice_id: Optional[str] = typer.Argument(None), verify: bool = typer
         if not ok:
             raise typer.Exit(2)
     a.close()
+
+
+# --------------------------------------------------------------------------- human review
+
+
+def _review(fn, *args, **kwargs):
+    a = _app()
+    try:
+        return fn(a, *args, **kwargs)
+    except ReviewError as e:
+        console.print(f"[red]Refused:[/] {e}")
+        raise typer.Exit(1)
+    finally:
+        a.close()
+
+
+@app.command()
+def approve(invoice_id: str, user: str = typer.Option(..., "--user", help="Approver (needs finance_approver; senior_approver above the limit)")):
+    """Approve a READY_FOR_APPROVAL invoice. The approval is bound to the current decision version."""
+    res = _review(lambda a: a.review.approve(invoice_id, user))
+    console.print(f"[green]approved[/] {invoice_id} by {user} ({res['role']}), decision v{res['decision_version']}. Next: pia post {invoice_id}")
+
+
+@app.command()
+def answer(
+    invoice_id: str,
+    ledger: str = typer.Option(..., "--ledger", help="Account chosen for the line(s) the agent asked about"),
+    user: str = typer.Option(..., "--user"),
+    cc: Optional[str] = typer.Option(None, "--cc", help="Cost center (default: keep the proposed one)"),
+    treatment: Optional[str] = typer.Option(None, "--treatment", help="expense | prepaid | fixed_asset (default: from the account)"),
+    line: Optional[list[int]] = typer.Option(None, "--line", help="Only these lines (default: the lines in the question)"),
+    reason: str = typer.Option("", "--reason"),
+):
+    """Answer the agent's question. Re-validated by the guardrails, stored as a new decision version."""
+    res = _review(lambda a: a.review.answer(invoice_id, user, ledger, cc, treatment, line, reason))
+    console.print(f"decision v{res['decision_version']} -> {res['state']} ({res['tier']})" + (f"  findings: {' '.join(res['findings'])}" if res["findings"] else ""))
+
+
+@app.command()
+def edit(
+    invoice_id: str,
+    line: int = typer.Option(..., "--line"),
+    reason: str = typer.Option(..., "--reason", help="Required (W4)"),
+    user: str = typer.Option(..., "--user"),
+    ledger: Optional[str] = typer.Option(None, "--ledger"),
+    cc: Optional[str] = typer.Option(None, "--cc"),
+    treatment: Optional[str] = typer.Option(None, "--treatment"),
+):
+    """Change one line's coding. Invalidates any approval; re-validated by the guardrails."""
+    res = _review(lambda a: a.review.edit(invoice_id, user, line, reason, ledger, cc, treatment))
+    console.print(f"decision v{res['decision_version']} -> {res['state']} ({res['tier']})" + (f"  findings: {' '.join(res['findings'])}" if res["findings"] else ""))
+
+
+@app.command()
+def reject(invoice_id: str, reason: str = typer.Option(..., "--reason"), user: str = typer.Option(..., "--user")):
+    """Reject an invoice (terminal)."""
+    _review(lambda a: a.review.reject(invoice_id, user, reason))
+    console.print(f"[yellow]rejected[/] {invoice_id}")
 
 
 # --------------------------------------------------------------------------- posting

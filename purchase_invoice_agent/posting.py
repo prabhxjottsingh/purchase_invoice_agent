@@ -107,7 +107,25 @@ class PostingService:
             transition(self.store, invoice_id, State.POSTED, actor,
                        "found existing ERP document for this key (no second submit)" if reconciled else "submitted to ERP",
                        pi_number=doc.name, idempotency_key=key, reconciled=reconciled)
+            self._learn(invoice_id)
         return PostResult(invoice_id, "reconciled" if reconciled else "posted", doc.name)
+
+    def _learn(self, invoice_id: str) -> None:
+        """Learning loop: approved, posted coding becomes precedent for the next invoice (human-confirmed labels only)."""
+        rec = self.store.get_invoice(invoice_id)
+        dec = self.store.latest_decision(invoice_id)
+        approval = self.store.valid_approval(invoice_id)
+        if not (rec and dec and approval and rec["supplier_id"]):
+            return
+        inv = rec["data"]
+        coding = {l["line_no"]: l for l in dec["payload"]["lines"]}
+        rows = [{"hist_id": f"LRN-{invoice_id}-{l['line_no']}", "supplier_id": rec["supplier_id"], "bill_date": inv["bill_date"],
+                 "description": l["description"], "amount": l["amount"], "ledger_id": coding[l["line_no"]]["ledger_id"],
+                 "cost_center": coding[l["line_no"]]["cost_center"], "treatment": coding[l["line_no"]]["treatment"],
+                 "approved_by": approval["user"], "source_invoice": invoice_id} for l in inv["lines"]]
+        self.store.add_learned(rows)
+        self.store.append_event("coding_learned", {"rows": [r["hist_id"] for r in rows], "approved_by": approval["user"]},
+                                actor="system", invoice_id=invoice_id)
 
     def _failed(self, invoice_id: str, key: str, error: str, actor: str) -> PostResult:
         with self.store.tx():
