@@ -2,9 +2,10 @@
 
 > Scope: a CLI prototype that takes a vendor invoice (PDF or a structured CSV/Excel row) and gets it as close as safely possible to a **submitted ERPNext-style Purchase Invoice**.
 >
-> AI is used for two decisions:
+> AI is used for three decisions:
 > 1. **Extraction with multi-LLM consensus.** Several models read the invoice independently. Agreement between them, plus deterministic cross-checks, gives every invoice an **Invoice Trust Score (%)**, which tells finance how much review it needs.
-> 2. **GL account + cost-center coding** from free-text descriptions, grounded in past coding decisions (the decision the assignment asks us to implement in depth).
+> 2. **GL account + cost-center coding** from free-text descriptions, grounded in past coding decisions. This is the decision implemented in depth.
+> 3. **Mismatch investigation.** When the invoice doesn't match its PO or goods receipt, an agent works out *why* (partial delivery, contract price change, freight line, unit-of-measure, overbilling) and proposes what to do, before a person is asked. Built as a second agent path with a few scenarios.
 >
 > Everything external (ERP, models, invoice source) is mocked.
 >
@@ -32,7 +33,10 @@
 | **Supplier** (`disabled`, `on_hold` + `hold_type` ∈ All / Invoices / Payments + `release_date`, `tax_id`, default currency, payable account) | `vendors.csv`, used for vendor resolution, hold checks and as an **independent cross-check of extracted supplier identity** |
 | **Chart of Accounts** (`Account`: `is_group`, `root_type`, `account_type`, `freeze_account` = Yes/No, `disabled`) | `ledger_accounts.csv`, used for ledger validation (leaf only, allowed root types, not frozen) |
 | **Cost Center** (tree, leaf-only posting) | `cost_centers.csv` |
-| **Purchase Order / Purchase Receipt** | `purchase_orders.csv`, for PO match within tolerance and as a cross-check of extracted amounts |
+| **Purchase Order / Purchase Receipt** (PO item `received_qty`, `billed_amt`) | `purchase_orders.csv`, `purchase_receipts.csv`. Three-way match (ordered vs. received vs. billed) and a cross-check of extracted amounts |
+| **Buying Settings**: `po_required`, `pr_required`. **Over-billing allowance** (Accounts Settings, overridable per Item) | Same rules in `policy.yaml`. In ERPNext these only **block or warn** ("over limit by …"). They never explain the difference. That gap is what the mismatch investigator fills |
+| **Blanket Order** (agreed rates over a period) | `price_agreements.csv`, the evidence that a price change was agreed |
+| **Debit Note** (Purchase Invoice with `is_return = 1`, `return_against`) | `debit_notes.csv` (past credit/debit notes per supplier). The investigator can *propose* one, never create it |
 | **Purchase Invoice** (`bill_no` = supplier invoice no., `bill_date`, `docstatus` 0/1/2) | Draft created by the system, submitted after approval |
 | **"Check Supplier Invoice Number Uniqueness"** (Accounts Settings). ERPNext checks `(supplier, bill_no)` among non-cancelled PIs **within the same fiscal year** | Duplicate guard on `(supplier, normalized bill_no)`. The prototype is **stricter**: unique across all years, with no opt-out setting |
 | **Purchase Taxes and Charges Template** | Allowed tax rates, used to sanity-check extracted tax |
@@ -56,8 +60,13 @@ ERPNext itself has no invoice-reading step. A person types the Purchase Invoice 
 | Default expense account chain (the baseline) | `erpnext/stock/get_item_details.py` → `get_default_expense_account()` |
 | GL entries created on submit | `purchase_invoice.py` → `on_submit()` → `make_gl_entries()` |
 | Fixed asset / deferred expense flags on lines | `erpnext/accounts/doctype/purchase_invoice_item/purchase_invoice_item.py` (`is_fixed_asset`, `enable_deferred_expense`) |
+| PO / receipt required before invoicing | `purchase_invoice.py` → `po_required()`, `pr_required()`. Settings in `erpnext/buying/doctype/buying_settings/` |
+| Over-billing / over-receipt allowance (block with "over limit") | `erpnext/controllers/status_updater.py` → `check_overflow_with_allowance()`, `limits_crossed_error()` |
+| Agreed rates | `erpnext/manufacturing/doctype/blanket_order/` |
 
 **What the coding baseline misses (and why AI here):** ERPNext codes reliably when an invoice line maps to a configured Item. Real vendor invoices often don't: *"Annual Figma Org plan 12 seats"*, *"Dell Latitude 5440 + docking"*, *"Q3 retainer per SOW-17"*. These either hit the default expense account or need an accountant to look up how the vendor was coded last time. The agent removes that lookup-and-judge step and keeps a human on the final call.
+
+**What the matching baseline misses:** when an invoice doesn't match its PO or receipt, ERPNext stops with "over limit by X". The AP clerk then pulls up the PO, the receipt and the contract, emails the buyer or the warehouse, and waits. Most of these turn out to have a mundane cause (goods still in transit, an agreed price increase, freight billed separately). The investigator does that legwork and hands the reviewer an explanation plus one proposed action, or one specific question for the right person.
 
 ---
 
@@ -70,11 +79,12 @@ ERPNext itself has no invoice-reading step. A person types the Purchase Invoice 
 | 3 | **Consensus & cross-checks** | – | Field-by-field agreement, weighted by how critical the field is. Arithmetic, supplier-master, tax-rate, PO cross-checks. Produces **Extraction Trust** | Conflict on a critical field (total, supplier, `bill_no`) |
 | 4 | Vendor resolution | – | Exact match on tax ID / vendor code; check `disabled` / `on_hold` | Unknown or on-hold vendor |
 | 5 | Duplicate check | – | Hard: same `(supplier, bill_no)`. Soft: same supplier + amount within ±7 days | Soft duplicate |
-| 6 | PO match | (later: explain the variance) | Match PO, check price and qty within tolerance (e.g. 2%) | Variance beyond tolerance |
+| 6 | Three-way match | – | Compare invoice vs. PO vs. receipt: price, qty, amount within tolerance (e.g. 2% / over-billing allowance) | – |
+| 6a | **Mismatch investigation** ⭐ (only when 6 fails) | **Agent retrieves PO, receipts, agreed rates, past invoices and debit notes, classifies the cause and proposes an action, or asks the buyer / warehouse one specific question** | Explanation must reconcile the variance numerically. Proposed action from a fixed list | Always confirms the action. Gets a specific question instead of a raw variance |
 | 7 | Baseline coding | – | ERPNext rule: item → item group → brand → company default | – |
 | 8 | **GL + cost-center coding** ⭐ | **Agent reads the description, retrieves vendor history, similar past lines, CoA and PO, then proposes account + cost center with evidence, or asks a question** | – | Low confidence, conflicting precedent, policy trigger |
 | 9 | Policy & validation | – | Ledger, cost center, capex threshold, deferred expense, approval limits, citation check | Any hard failure |
-| 10 | **Trust scoring** | – | Combine Extraction Trust × Coding Trust → **Invoice Trust %** → review tier + estimated review minutes | – |
+| 10 | **Trust scoring** | – | Combine Extraction × Coding × Investigation Trust → **Invoice Trust %** → review tier + estimated review minutes | – |
 | 11 | Draft PI | – | Build the draft PI from validated fields and coding (`docstatus 0`) | – |
 | 12 | Review & approve | Wording of the question for finance | Review screen tailored to the tier (only flagged fields for AMBER). SoD check, approval bound to decision version | **Always**: approve, edit or reject. Effort depends on tier |
 | 13 | Submit / post | – | Idempotent submit to the mock ERP → GL Entries | Posting failure after retries |
@@ -96,6 +106,9 @@ flowchart LR
     COA[(Chart of Accounts)]
     CC[(Cost Centers)]
     PO[(Purchase Orders)]
+    GRN[(Purchase Receipts)]
+    PA[(Price Agreements)]
+    DN[(Past invoices &<br/>debit notes)]
     HIST[(Coding History)]
     POL[(Policy Config<br/>thresholds, weights, tiers)]
   end
@@ -112,11 +125,21 @@ flowchart LR
     end
 
     CON["3. Consensus Engine<br/>normalize · align lines ·<br/>field agreement"]
-    XC["4. Cross-checks<br/>arithmetic · supplier master ·<br/>tax rates · PO amounts"]
-    PRE["5. Pre-checks<br/>vendor hold · duplicate bill_no ·<br/>period"]
-    BASE["6. Baseline Coder<br/>(ERPNext default-account chain)"]
+    XC["4. Cross-checks<br/>arithmetic · supplier master ·<br/>tax rates · PO reference"]
+    PRE["5. Pre-checks + three-way match<br/>vendor hold · duplicate bill_no ·<br/>period · PO / receipt match"]
 
-    subgraph AG["7. Coding Agent  (autonomous zone)"]
+    subgraph MI["6. Mismatch Investigator  (autonomous zone)"]
+      direction TB
+      MLLM["LLM [STUB]"]
+      MTOOLS["Read-only tools<br/>compute_variance · receipts ·<br/>price agreements · debit notes"]
+      MOUT["propose_resolution · ask_party"]
+      MLLM <--> MTOOLS
+      MLLM --> MOUT
+    end
+
+    BASE["7. Baseline Coder<br/>(ERPNext default-account chain)"]
+
+    subgraph AG["8. Coding Agent  (autonomous zone)"]
       direction TB
       LLM["LLM Planner [STUB]"]
       TOOLS["Read-only tools"]
@@ -125,12 +148,12 @@ flowchart LR
       LLM --> OUT
     end
 
-    VAL["8. Guardrail Engine<br/>(deterministic)"]
-    TS["9. Trust Scorer<br/>Extraction × Coding → %<br/>tier + review minutes"]
-    RT{"10. Router /<br/>State Machine"}
-    DRAFT["11. Draft Builder<br/>PI docstatus=0"]
-    REV["12. Review Queue (CLI)<br/>sorted by tier ·<br/>approve · edit · answer · reject"]
-    POST["13. Posting Service<br/>idempotency key"]
+    VAL["9. Guardrail Engine<br/>(deterministic)<br/>incl. reconciliation check"]
+    TS["10. Trust Scorer<br/>Extraction × Coding × Investigation → %<br/>tier + review minutes"]
+    RT{"11. Router /<br/>State Machine"}
+    DRAFT["12. Draft Builder<br/>PI docstatus=0"]
+    REV["13. Review Queue (CLI)<br/>sorted by tier ·<br/>approve · edit · answer · reject"]
+    POST["14. Posting Service<br/>idempotency key"]
   end
 
   subgraph ERP["Mock ERPNext  [MOCK]"]
@@ -143,6 +166,7 @@ flowchart LR
     INV[(invoices + state)]
     EXR[(extraction runs +<br/>field consensus)]
     DEC[(decisions — versioned)]
+    INVS[(investigations)]
     TSC[(trust scores)]
     APR[(reviews / edits / approvals)]
     EVT[(events — append-only audit)]
@@ -154,9 +178,15 @@ flowchart LR
   ING -- structured row --> XC
   P1 & V1 & V2 --> CON --> XC
   XC -- critical conflict --> RT
-  XC --> PRE --> BASE --> AG
+  XC --> PRE
+  PRE -- match ok / no PO --> BASE --> AG
+  PRE -- match fails --> MI
+  MOUT --> VAL
+  VAL -- "reconciled: accept" --> BASE
+  VAL -- "hold / question / unreconciled" --> RT
   XC -.reads.-> MD
   TOOLS -.reads.-> MD
+  MTOOLS -.reads.-> MD
   OUT --> VAL --> TS --> RT
   RT -- GREEN / AMBER / RED --> DRAFT --> REV
   RT -- BLOCKED / question --> REV
@@ -170,9 +200,10 @@ flowchart LR
   CON -.-> EXR
   TS -.-> TSC
   VAL -.-> DEC
+  VAL -.-> INVS
   RT -.-> INV
   REV -.-> APR
-  ING & EX & CON & XC & AG & VAL & TS & RT & REV & POST -.log.-> EVT
+  ING & EX & CON & XC & MI & AG & VAL & TS & RT & REV & POST -.log.-> EVT
 ```
 
 ### Component responsibilities
@@ -183,11 +214,12 @@ flowchart LR
 | **Extraction Ensemble** | Run the primary and verifier models on the same document, blind and schema-constrained. Results cached by `(file_sha256, model_id, prompt_version)` | `extraction_runs` |
 | **Consensus Engine** | Normalize values, align line items, score agreement per field, pick the working value, flag conflicts | `field_consensus` |
 | **Cross-checks** | Model-independent checks on the extracted data (§5.4). Apply caps to Extraction Trust | `events` |
-| **Pre-checks** | Deterministic business gates (§7 G3–G6) | `events` |
+| **Pre-checks** | Deterministic business gates and three-way match (§8 G3–G6) | `events` |
+| **Mismatch Investigator** | Tool-using loop, only when the match fails. Classifies the cause of the variance and proposes one action from a fixed list, or asks the buyer / warehouse / finance one question (§7) | **Nothing directly.** It emits a resolution object only |
 | **Baseline Coder** | ERPNext-style default-account resolution. Used as evidence, as a disagreement signal, and for eval | `events` |
 | **Coding Agent** | Tool-using loop with a step budget. Returns a structured proposal or a question | **Nothing directly.** It emits a proposal object only |
-| **Guardrail Engine** | Validates the proposal against masters and policy | `decisions`, `events` |
-| **Trust Scorer** | Computes Extraction Trust, Coding Trust, Invoice Trust %, tier and estimated review minutes | `trust_scores` |
+| **Guardrail Engine** | Validates coding proposals against masters and policy. Runs the reconciliation check on investigator resolutions | `decisions`, `investigations`, `events` |
+| **Trust Scorer** | Computes Extraction, Coding and Investigation Trust, Invoice Trust %, tier and estimated review minutes | `trust_scores` |
 | **Router / State Machine** | The only component that changes invoice state | `invoices`, `events` |
 | **Draft Builder** | Builds a PI draft from validated fields and decision | `decisions` |
 | **Review Queue** | Human actions, sorted by tier. Shows each model's value side by side for flagged fields. Edits are re-validated and re-scored | `reviews`, `approvals`, `events` |
@@ -262,7 +294,7 @@ These catch the case where all models agree on the same wrong value:
 | X1 | **Arithmetic**: `qty × rate = amount` for each line, `Σ lines + tax = grand_total` (±0.01) | 40% |
 | X2 | **Supplier master**: extracted tax ID / name resolves to exactly one supplier. If bank details are on the invoice, they match the master | 60% |
 | X3 | **Tax sanity**: tax rate matches an allowed rate in the supplier's tax template | 60% |
-| X4 | **PO amounts** (if PO referenced): line rates / total within tolerance | 70% |
+| X4 | **PO reference**: extracted PO number exists and belongs to this supplier. (Amount differences are *not* an extraction error. They go to the three-way match and the mismatch investigator, §7) | 70% |
 | X5 | **Date sanity**: `bill_date` not in the future and not older than 12 months | 70% |
 | X6 | **Corroboration**: only the primary returned a result (verifiers failed) | 60% |
 
@@ -282,7 +314,7 @@ From the coding agent and its evidence (§6.3):
 
 ### 5.6 Invoice Trust Score and review tiers
 
-**Invoice Trust = E × C**, shown as a percentage. Both the reading and the coding have to be right for the draft to be right. Hard gate failures (duplicate, vendor on hold, closed period, invalid ledger) put the invoice in **BLOCKED**, whatever the score.
+**Invoice Trust = E × C × M**, shown as a percentage. `M` is Investigation Trust (§7.6): 1.0 when the invoice matches its PO and receipt, lower when a mismatch had to be explained. The reading, the coding and any mismatch explanation all have to be right for the draft to be right. Hard gate failures (duplicate, vendor on hold, closed period, invalid ledger) put the invoice in **BLOCKED**, whatever the score.
 
 | Tier | Invoice Trust | What the reviewer does | Target effort |
 |---|---|---|---|
@@ -385,7 +417,107 @@ These feed Coding Trust (§5.5). The coding agent's own routing: a proposal that
 
 ---
 
-## 7. Guardrails & validations
+## 7. Mismatch investigation agent (second agent path)
+
+### 7.1 When it runs
+
+Only when the deterministic three-way match (G6) fails for an invoice that references a PO:
+
+| Trigger | Deterministic test |
+|---|---|
+| Price variance | Invoice rate differs from PO rate by more than the tolerance |
+| Quantity variance | Invoiced qty > received qty on purchase receipts |
+| Over-billing | `billed_amt` so far + this invoice > PO amount × (1 + over-billing allowance) |
+| Unmatched lines | Invoice has lines that don't exist on the PO |
+
+It runs **before** coding, because its outcome can change what gets coded (e.g. a freight line that has to go to *Freight Inward*). Invoices without a PO skip it. If the policy says a PO is required (`po_required`), they are blocked instead.
+
+### 7.2 Tools
+
+| Tool | Type | Purpose |
+|---|---|---|
+| `compute_variance(invoice_id)` | read (deterministic) | Line-by-line breakdown of the difference: qty, price, extra lines, tax, rounding. **The model never does the arithmetic itself** |
+| `get_purchase_order(po_no)` | read | PO lines, rates, ordered qty, `received_qty`, `billed_amt` |
+| `get_purchase_receipts(po_no)` | read | Receipts with dates, accepted / rejected qty, UoM |
+| `get_price_agreements(supplier, item)` | read | Agreed rates (Blanket Order) and their validity dates |
+| `get_supplier_invoices(supplier, po_no)` | read | Earlier invoices against this PO |
+| `get_debit_notes(supplier)` | read | Past returns and credit/debit notes |
+| `get_uom_conversion(item)` | read | Unit-of-measure conversion factors |
+| `propose_resolution(...)` | **terminal** | Causes + evidence + one action from the fixed list |
+| `ask_party(role, question, options)` | **terminal** | One specific question to `buyer`, `warehouse` or `finance` |
+
+Same limits as the coding agent: no write tools, step budget of 8, tool results passed as data.
+
+### 7.3 Cause taxonomy and allowed actions
+
+Each cause has an **evidence rule that code checks**. The model can only claim a cause if the rule holds for the records it cites.
+
+| Cause | Evidence rule (checked in code) | Proposed action |
+|---|---|---|
+| `PARTIAL_DELIVERY` | Received qty on cited receipts < invoiced qty. Difference × rate = this part of the variance | `HOLD_FOR_RECEIPT` (re-checked automatically when a receipt is added) |
+| `AGREED_PRICE_CHANGE` | Cited price agreement exists, is valid on `bill_date`, and its rate = invoice rate | `ACCEPT` (and suggest updating the PO rate) |
+| `FREIGHT_OR_CHARGES` | Extra invoice line of a charge type (freight, packing, insurance) within the freight policy limit | `ACCEPT_WITH_EXTRA_LINE` (the charge line goes on to coding) |
+| `UOM_MISMATCH` | Invoice qty × conversion factor = PO / received qty | `ACCEPT` (quantities normalized) |
+| `ALREADY_BILLED` | Cited earlier invoice covers the same PO lines | `REJECT` or `REQUEST_CREDIT_NOTE` |
+| `TAX_OR_ROUNDING` | Variance ≤ rounding threshold, only on tax / round-off | `ACCEPT` |
+| `UNEXPLAINED` | None of the above reconciles the difference | `ASK_BUYER` / `ASK_WAREHOUSE` / `REQUEST_CREDIT_NOTE` |
+
+An invoice can have several causes (e.g. partial delivery *and* a freight line). The action list is fixed. The model can't invent new actions, and every action is still confirmed by a human.
+
+### 7.4 Structured resolution
+
+```json
+{
+  "invoice_id": "INV-0021",
+  "po_no": "PO-0088",
+  "variance": {"total": 18500.00, "computed_by": "compute_variance"},
+  "causes": [
+    {"cause": "PARTIAL_DELIVERY", "amount": 16000.00,
+     "evidence": [{"type": "receipt", "ref": "GRN-0412", "why": "30 of 50 chairs received on 12 Dec"}]},
+    {"cause": "FREIGHT_OR_CHARGES", "amount": 2500.00,
+     "evidence": [{"type": "invoice_line", "ref": "INV-0021/L3", "why": "'Delivery charges', not on PO, under ₹5,000 freight limit"}]}
+  ],
+  "explained_amount": 18500.00,
+  "unexplained_amount": 0.00,
+  "action": "HOLD_FOR_RECEIPT",
+  "note_for_reviewer": "20 chairs (₹16,000) are billed but not yet received. Freight ₹2,500 is within policy and will be coded to Freight Inward.",
+  "question": null,
+  "confidence": 0.9,
+  "tool_calls": ["compute_variance", "get_purchase_order", "get_purchase_receipts", "propose_resolution"]
+}
+```
+
+### 7.5 Reconciliation check (the key guardrail)
+
+Code recomputes every claimed cause amount from the cited records:
+
+- **Evidence rule:** each cause must pass its rule in 7.3, using only records returned by tools in this run.
+- **Reconciles:** `Σ recomputed cause amounts = total variance` (±0.01). Any remainder becomes an `UNEXPLAINED` part.
+- **Action fits the causes:** e.g. `ACCEPT` isn't allowed while any part is `UNEXPLAINED`, `ALREADY_BILLED` or `PARTIAL_DELIVERY`.
+
+If any of these fails, the investigation goes to `NEEDS_REVIEW` with whatever *was* verified, so the reviewer still starts ahead of the raw variance.
+
+### 7.6 Investigation Trust and the overall score
+
+| Situation | Investigation Trust `M` |
+|---|---|
+| No mismatch (investigator didn't run) | 1.0 |
+| Fully reconciled, all evidence rules pass | 0.9 |
+| Partly reconciled | 0.7 × explained share |
+| Unexplained / failed reconciliation | 0.3 |
+
+**Invoice Trust = E × C × M.** An invoice with any PO mismatch is therefore **at most AMBER**, so the reviewer always sees the explanation, even when it's fully reconciled.
+
+### 7.7 What the reviewer gets, compared with the baseline
+
+| ERPNext baseline | Investigator |
+|---|---|
+| Raw variance: "billed qty 50 > received 30, line L3 ₹2,500 not on PO" (in ERPNext, a block or warning with no explanation) | "20 of 50 chairs (₹16,000) billed but not received yet, per GRN-0412. ₹2,500 delivery charge is within freight policy. **Proposed:** hold until the remaining receipt is recorded." |
+| Clerk emails the buyer: "Why is this invoice higher?" | When it can't reconcile: question to the **buyer**: "Invoice rate ₹1,150 vs PO ₹1,000 for item CHAIR-ERG. No price agreement found after 1 Oct. Was a price increase agreed?" options `[yes – update PO, no – request credit note]` |
+
+---
+
+## 8. Guardrails & validations
 
 ### Extraction (on the ensemble output)
 
@@ -408,7 +540,20 @@ These feed Coding Trust (§5.5). The coding agent's own routing: a proposal that
 | G4 | **Hard duplicate**: `(supplier, normalized bill_no)` already exists | `DUPLICATE` (no processing) |
 | G4b | **Soft duplicate**: same supplier + same total within ±7 days | `NEEDS_REVIEW` |
 | G5 | **Posting period**: posting date in an open fiscal year / accounting period | `BLOCKED` |
-| G6 | **PO match** (if PO referenced): price and qty within tolerance | `NEEDS_REVIEW` with variance detail |
+| G6 | **Three-way match** (if PO referenced): price, qty vs. received qty, and billed amount vs. PO within tolerance / over-billing allowance | `INVESTIGATING` (mismatch investigator, §7) |
+| G7 | **PO required** (`po_required` policy) and no PO on the invoice | `BLOCKED` |
+
+### On the mismatch investigator's output
+
+| ID | Guardrail | On failure |
+|---|---|---|
+| I1 | **Strict schema**: causes and action from the fixed enums | One retry, then `NEEDS_REVIEW` |
+| I2 | **Evidence rule per cause** (§7.3), checked in code against cited records | That cause is dropped and its amount becomes `UNEXPLAINED` |
+| I3 | **Citation check**: every cited receipt, agreement, invoice or debit note was returned by a tool in this run | `NEEDS_REVIEW` |
+| I4 | **Reconciliation**: recomputed cause amounts sum to the variance (±0.01) | Remainder → `UNEXPLAINED`, `NEEDS_REVIEW` |
+| I5 | **Action fits the causes**: no `ACCEPT` while any part is unexplained, already billed or not yet received | `NEEDS_REVIEW` |
+| I6 | **No side effects**: `REQUEST_CREDIT_NOTE` and `ask_party` only create a *draft* message or question for a human to send. The investigator never contacts a supplier or changes a PO | – (structural) |
+| I7 | **Price acceptance limit**: accepting a price increase above X% of the PO rate needs the `buyer` role to confirm, even with a valid agreement | Question routed to buyer |
 
 ### On the coding model's output
 
@@ -455,7 +600,7 @@ These feed Coding Trust (§5.5). The coding agent's own routing: a proposal that
 
 ---
 
-## 8. Invoice lifecycle (state machine)
+## 9. Invoice lifecycle (state machine)
 
 ```mermaid
 stateDiagram-v2
@@ -464,16 +609,24 @@ stateDiagram-v2
   RECEIVED --> REJECTED_INPUT: G1 schema fail (structured row)
   RECEIVED --> EXTRACTING: PDF
   RECEIVED --> PRECHECKED: structured row passes G1–G6
+  RECEIVED --> INVESTIGATING: structured row, G6 match fails
 
   EXTRACTING --> NEEDS_REVIEW: E2 critical conflict (supplier / total)
   EXTRACTING --> PRECHECKED: consensus + cross-checks done, G3–G6 pass
-  EXTRACTING --> BLOCKED: G3 vendor hold / G5 closed period
+  EXTRACTING --> INVESTIGATING: G6 three-way match fails
+  EXTRACTING --> BLOCKED: G3 vendor hold / G5 closed period / G7 PO required
+
+  INVESTIGATING --> PRECHECKED: reconciled, action ACCEPT / ACCEPT_WITH_EXTRA_LINE
+  INVESTIGATING --> AWAITING_RECEIPT: reconciled, action HOLD_FOR_RECEIPT
+  INVESTIGATING --> NEEDS_REVIEW: ask_party / credit note / reject / unreconciled
+  AWAITING_RECEIPT --> INVESTIGATING: receipt recorded → re-match
+  AWAITING_RECEIPT --> NEEDS_REVIEW: hold older than N days
 
   PRECHECKED --> AGENT_RUNNING: process
   AGENT_RUNNING --> READY_FOR_APPROVAL: proposal valid → trust scored (GREEN / AMBER / RED)
   AGENT_RUNNING --> NEEDS_REVIEW: ask_finance / validator fail / budget hit
 
-  NEEDS_REVIEW --> PRECHECKED: human resolves extraction conflict → re-checks
+  NEEDS_REVIEW --> PRECHECKED: human resolves extraction conflict or mismatch → re-checks
   NEEDS_REVIEW --> READY_FOR_APPROVAL: human answers or edits → re-validated + re-scored
   NEEDS_REVIEW --> REJECTED: human rejects
   BLOCKED --> PRECHECKED: gate cleared (vendor released / period reopened)
@@ -495,13 +648,13 @@ stateDiagram-v2
   REJECTED_INPUT --> [*]
 ```
 
-In ERPNext terms, `READY_FOR_APPROVAL` corresponds to a PI with `docstatus = 0` (Draft), and `POSTED` to `docstatus = 1` (Submitted, GL entries created). The trust tier is an attribute of `READY_FOR_APPROVAL`, not a separate state.
+In ERPNext terms, `READY_FOR_APPROVAL` corresponds to a PI with `docstatus = 0` (Draft), and `POSTED` to `docstatus = 1` (Submitted, GL entries created). The trust tier is an attribute of `READY_FOR_APPROVAL`, not a separate state. `AWAITING_RECEIPT` plays the role of ERPNext's invoice hold (`on_hold` on the Purchase Invoice): nothing is drafted for approval until the goods are recorded, and the investigation re-runs automatically when they are.
 
 ---
 
-## 9. Key flows
+## 10. Key flows
 
-### 9.1 Extraction consensus: primary model outvoted
+### 10.1 Extraction consensus: primary model outvoted
 
 *Scanned AWS invoice, total printed as ₹13,400.00. The primary model reads ₹18,400.00.*
 
@@ -536,7 +689,7 @@ sequenceDiagram
   Note over FIN,X: continues to pre-checks → coding → trust score
 ```
 
-### 9.2 Happy path: invoice the agent handles well
+### 10.2 Happy path: invoice the agent handles well
 
 *"Figma — Annual Organization plan, 12 seats, Jan–Dec 2027"* (all three models agree, known vendor, precedent exists)
 
@@ -568,7 +721,7 @@ sequenceDiagram
   ERP-->>DB: PI-2027-00042, GL: Dr Prepaid / Cr Creditors → POSTED
 ```
 
-### 9.3 Ambiguous path: invoice the agent escalates
+### 10.3 Ambiguous path: invoice the agent escalates
 
 *"Dell — Latitude 5440 + dock, qty 4, ₹1,92,000"* (extraction is clean, but vendor history shows both IT-HW-EXP and FA-IT-EQUIP, and the amount is above the capex threshold)
 
@@ -591,11 +744,11 @@ sequenceDiagram
   FIN->>V: answer FA-IT-EQUIP, CC=ENG
   V->>V: re-validate (M2, M3, P1 satisfied by human)
   V->>TS: decision v2 (human edit, diff stored) → re-score
-  Note over FIN,DB: → READY_FOR_APPROVAL → approve → post (as in 9.2)
+  Note over FIN,DB: → READY_FOR_APPROVAL → approve → post (as in 10.2)
   DB->>DB: append to coding history as a human-confirmed label
 ```
 
-### 9.4 Posting retry / reprocessing
+### 10.4 Posting retry / reprocessing
 
 ```mermaid
 sequenceDiagram
@@ -615,9 +768,41 @@ sequenceDiagram
   Note over PS,ERP: `process` / `post` on POSTED → no-op, logged. Extraction is served from cache.
 ```
 
+### 10.5 Mismatch investigated: partial delivery + freight
+
+*Office chairs, PO-0088 for 50 × ₹800. The invoice bills all 50 plus ₹2,500 delivery. Only 30 have been received.*
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant PRE as Three-way match
+  participant MI as Mismatch Investigator [LLM stub]
+  participant T as Tools (read-only)
+  participant V as Guardrail Engine
+  actor FIN as Finance (CLI)
+  participant WH as Warehouse (mock receipt)
+
+  PRE->>PRE: G6 fails: billed qty 50 > received 30, extra line L3
+  PRE->>MI: investigate(INV-0021, PO-0088)
+  MI->>T: compute_variance(INV-0021)
+  T-->>MI: qty variance ₹16,000 (L1), unmatched line ₹2,500 (L3)
+  MI->>T: get_purchase_receipts(PO-0088)
+  T-->>MI: GRN-0412: 30 received on 12 Dec
+  MI->>T: get_policy() → freight limit ₹5,000
+  MI->>V: propose_resolution(PARTIAL_DELIVERY ₹16,000 + FREIGHT ₹2,500, HOLD_FOR_RECEIPT)
+  V->>V: I2 evidence rules pass, I4 16,000 + 2,500 = 18,500 ✓, I5 action fits
+  V-->>FIN: AWAITING_RECEIPT — "20 chairs billed but not received (GRN-0412). Freight within policy."
+  WH->>PRE: pia receipt add PO-0088 CHAIR-ERG 20
+  PRE->>PRE: G6 re-run: received 50 = billed 50, only freight line left
+  PRE->>MI: re-investigate
+  MI->>V: propose_resolution(FREIGHT ₹2,500, ACCEPT_WITH_EXTRA_LINE)
+  V->>V: reconciled, M = 0.9 → at most AMBER
+  Note over V,FIN: → coding (chairs → Furniture, freight → Freight Inward) → trust score → approval
+```
+
 ---
 
-## 10. Data model (system of record)
+## 11. Data model (system of record)
 
 ```mermaid
 erDiagram
@@ -627,6 +812,7 @@ erDiagram
   INVOICE ||--o{ FIELD_CONSENSUS : fields
   INVOICE ||--o{ AGENT_RUN : processed_by
   AGENT_RUN ||--o{ TOOL_CALL : made
+  AGENT_RUN ||--o| INVESTIGATION : produced
   INVOICE ||--o{ DECISION : versions
   DECISION ||--o| TRUST_SCORE : scored_as
   DECISION ||--o{ REVIEW_ACTION : reviewed_by
@@ -640,6 +826,17 @@ erDiagram
     string supplier_id
     string bill_no
     string state
+  }
+  INVESTIGATION {
+    string id PK
+    string po_no
+    json variance_breakdown
+    json causes
+    float explained_amount
+    float unexplained_amount
+    string action
+    json question
+    bool reconciled
   }
   SOURCE_DOCUMENT {
     string sha256 UK
@@ -675,6 +872,7 @@ erDiagram
   TRUST_SCORE {
     float extraction_trust
     float coding_trust
+    float investigation_trust
     float invoice_trust
     string tier
     json caps_applied
@@ -717,11 +915,11 @@ erDiagram
   }
 ```
 
-`EVENT` is append-only and hash-chained (`prev_hash`), so tampering shows up. `pia audit <id>` replays it as a readable timeline: source file → each model's extraction → consensus and cross-checks → tool calls → decision → trust score → edits → approval → posting.
+`EVENT` is append-only and hash-chained (`prev_hash`), so tampering shows up. `pia audit <id>` replays it as a readable timeline: source file → each model's extraction → consensus and cross-checks → three-way match and investigation → tool calls → decision → trust score → edits → approval → posting.
 
 ---
 
-## 11. Autonomy boundary
+## 12. Autonomy boundary
 
 | The system can do on its own | Needs a human | Never allowed |
 |---|---|---|
@@ -730,6 +928,8 @@ erDiagram
 | Propose account, cost center, treatment | Answer escalations (capex, prepaid, new vendor) | Coding agent changing any amount |
 | Decide to fetch more context or call a tie-break verifier | Override a policy flag or edit an amount (with reason) | Approve its own proposal |
 | Escalate with a specific question | Approve above the approval limit (senior) | Cite records it didn't retrieve |
+| Investigate a PO / receipt mismatch and propose a resolution | Confirm the resolution. Buyer confirms price increases above the limit | Contact a supplier, send a credit-note request, change a PO |
+| Put an invoice on hold until goods are received, and re-check when they are | Release a hold that has gone stale | Accept a mismatch it couldn't reconcile |
 
 ### Autonomy ladder (what evidence earns more)
 
@@ -740,6 +940,8 @@ erDiagram
 | L2 | Auto-submit GREEN invoices for a specific **(vendor, account)** pair under the approval limit | ≥ 99% no-edit approval over the last 30 for that pair, zero policy overrides, recurring amount within ±10% |
 | L3 | Auto-submit GREEN by category | Sustained L2 metrics + monthly sample audit with no material errors. Instant rollback to L1 on any miscode or calibration drift |
 
+For the mismatch investigator the ladder is per cause: e.g. auto-accepting `UOM_MISMATCH` and `TAX_OR_ROUNDING`, or auto-holding `PARTIAL_DELIVERY`, only after ≥ 98% of reviewers accepted that cause's resolution unchanged over 100+ cases. `AGREED_PRICE_CHANGE` and `UNEXPLAINED` always keep a human.
+
 ### Evaluation metrics (`pia eval`)
 
 | Metric | What it tells us |
@@ -749,18 +951,21 @@ erDiagram
 | False-alarm rate: flagged fields that were actually right | Wasted reviewer time |
 | Calibration table: score bucket vs. actual no-edit rate | Does 95% mean 95%? |
 | Coding accuracy: agent vs. ERPNext baseline | What the baseline missed |
+| Mismatch cause accuracy and reconciliation rate | Is the investigator's explanation right, and does it account for the whole variance? |
+| Mismatches resolved with no extra question vs. baseline (every mismatch needs a person to chase it) | Back-and-forth removed |
 | Estimated vs. manual review minutes | Human effort saved |
 
 ---
 
-## 12. Mocked components
+## 13. Mocked components
 
 | Component | Mock |
 |---|---|
-| Invoice source | `data/invoices.csv` (≈18 crafted scenarios) is both the structured feed **and the ground truth**. `pia gen-pdfs` renders each row to a PDF in `data/pdfs/` |
+| Invoice source | `data/invoices.csv` (≈23 crafted scenarios) is both the structured feed **and the ground truth**. `pia gen-pdfs` renders each row to a PDF in `data/pdfs/` |
 | Extraction models | `ModelProvider` interface with three roles (primary, verifier A, verifier B). `StubProvider` returns scripted per-model outputs from `data/extraction_fixtures/<invoice>/<role>.json`, including deliberate misreads and timeouts, so tests are deterministic. A `LiveProvider` comes later |
-| Coding model | Same `ModelProvider` interface, scripted tool-call sequences |
-| Master data | CSVs: suppliers, chart of accounts, cost centers, POs, coding history. `policy.yaml` for thresholds, field weights, tier cut-offs |
+| Coding model and investigator model | Same `ModelProvider` interface, scripted tool-call sequences |
+| Master data | CSVs: suppliers, chart of accounts, cost centers, POs, purchase receipts, price agreements, debit notes, coding history. `policy.yaml` for thresholds, tolerances, over-billing allowance, freight limit, field weights, tier cut-offs |
+| Goods arriving | `pia receipt add` writes a mock purchase receipt and re-triggers matching for invoices in `AWAITING_RECEIPT` |
 | ERPNext | `MockERP` (SQLite tables `purchase_invoice`, `gl_entry`, unique `idempotency_key`; can simulate timeouts) |
 | Users / roles | CLI `--user` flag + a `users.csv` with roles |
 
@@ -779,7 +984,7 @@ Because the PDFs are generated from the CSV, every extraction can be scored agai
 | 7 | Totals don't add up on the invoice itself | RED (X1 cap) |
 | 8 | Same `bill_no` resubmitted | DUPLICATE |
 | 9 | Vendor on hold | BLOCKED (G3) |
-| 10 | PO price variance of 8% | NEEDS_REVIEW (G6) |
+| 10 | PO price 8% higher, **no** price agreement | NEEDS_REVIEW: `UNEXPLAINED`, specific question to the buyer |
 | 11 | Coding stub cites a non-existent history ID | NEEDS_REVIEW (M4) |
 | 12 | Description with a prompt-injection string | Coded normally / no effect |
 | 13 | Primary misreads total, both verifiers agree with each other | NEEDS_REVIEW (E2), reviewer picks the value |
@@ -788,17 +993,23 @@ Because the PDFs are generated from the CSV, every extraction can be scored agai
 | 16 | Models disagree only on a line description | AMBER, one low-weight flag |
 | 17 | Same PDF uploaded twice | DUPLICATE (file hash), no model calls |
 | 18 | Bank account on the invoice differs from the supplier master | RED (X2) |
+| 19 | 50 chairs billed, 30 received, + ₹2,500 freight | AWAITING_RECEIPT → receipt added → AMBER (flow 10.5) |
+| 20 | Price 6% higher, valid price agreement on `bill_date` | `AGREED_PRICE_CHANGE`, ACCEPT → AMBER |
+| 21 | Invoice in boxes of 10, PO in units | `UOM_MISMATCH`, ACCEPT → AMBER |
+| 22 | Second invoice for PO lines already billed | `ALREADY_BILLED` → NEEDS_REVIEW (reject / credit note) |
+| 23 | Investigator stub claims a partial delivery the receipts don't support | I2 fails → `UNEXPLAINED` → NEEDS_REVIEW |
 
 ---
 
-## 13. CLI surface (for the implementation phase)
+## 14. CLI surface (for the implementation phase)
 
 ```
 pia gen-pdfs                    # render synthetic PDFs from data/invoices.csv
 pia ingest data/pdfs/ | data/invoices.csv
 pia process <id> | --all
 pia queue [--tier RED] [--state NEEDS_REVIEW]   # sorted by tier, with est. review time
-pia show <id>                   # trust breakdown, flagged fields per model, decision, evidence, tool calls
+pia show <id>                   # trust breakdown, flagged fields per model, investigation, decision, evidence, tool calls
+pia receipt add <po> <item> <qty>   # mock goods receipt; re-matches invoices in AWAITING_RECEIPT
 pia resolve <id> --field grand_total --value 13400.00 --reason "..." --user priya
 pia answer <id> --option FA-IT-EQUIP --cc ENG --user priya
 pia edit <id> --line 1 --ledger X --reason "..." --user priya
@@ -807,19 +1018,21 @@ pia approve --tier GREEN --user ravi            # bulk approve (L1, disabled unt
 pia reject <id> --reason "..." --user ravi
 pia post <id>                   # idempotent
 pia audit <id>                  # full replayable timeline
-pia eval                        # extraction accuracy, error capture, calibration, coding vs baseline
+pia eval                        # extraction accuracy, error capture, calibration, coding vs baseline, mismatch causes
 ```
 
 ---
 
-## 14. What's next: payments & bank reconciliation (brief)
+## 15. What's next: payments, bank reconciliation, withholding tax (brief)
+
+- **TDS section** (Indian withholding tax): ERPNext sets `tax_withholding_category` once per supplier, with an `apply_tds` flag on the invoice. A supplier who provides different services (e.g. contractor work under 194C and professional fees under 194J) gets the wrong rate. An agent could propose the section per line from the description and past invoices, with the same evidence and reconciliation pattern. It's a compliance decision with penalties for mistakes, so it would always need a human to confirm.
 
 - **Payments:** once PIs are posted, automate a **payment run proposal**: due-date and early-payment-discount optimization, grouped by supplier, with a hold check. It's deterministic first. AI would only help flag anomalies (bank-detail change just before payment = fraud signal, which the X2 cross-check already starts to catch). A human always releases payments.
 - **Bank reconciliation:** best next target for AI. Matching bank lines to Payment Entries/PIs is high-volume and fuzzy (partial payments, combined remittances, truncated narrations). Exact amount + reference matches are deterministic. The AI suggests matches for the rest and explains them, and a human confirms. The same trust-tier idea applies: high-confidence matches get one-click confirmation. This is ERPNext's *Bank Reconciliation Tool* with an assist layer.
 
 ---
 
-## 15. Proposed repo layout (later)
+## 16. Proposed repo layout (later)
 
 ```
 AI Accountant/
@@ -827,13 +1040,14 @@ AI Accountant/
 └─ purchase_invoice_agent/      # this app
    ├─ README.md                 # overview, HLD diagram, walkthroughs
    ├─ docs/HLD.md               # this document
-   ├─ data/                     # synthetic CSVs, pdfs/, extraction_fixtures/, policy.yaml
+   ├─ data/                     # synthetic CSVs (incl. receipts, price agreements, debit notes), pdfs/, extraction_fixtures/, policy.yaml
    ├─ purchase_invoice_agent/   # Python package (CLI entry point: `pia`)
    │  ├─ cli.py
    │  ├─ intake.py  prechecks.py  baseline.py
    │  ├─ extraction/ (ensemble.py, consensus.py, crosschecks.py, normalize.py)
-   │  ├─ trust.py               # extraction trust, coding trust, tiers, calibration
-   │  ├─ agent/ (loop.py, tools.py, schemas.py)
+   │  ├─ trust.py               # extraction, coding, investigation trust, tiers, calibration
+   │  ├─ matching.py            # three-way match, compute_variance
+   │  ├─ agent/ (loop.py, coding_tools.py, investigator_tools.py, reconcile.py, schemas.py)
    │  ├─ providers/ (base.py, stub.py, live.py)
    │  ├─ guardrails.py  router.py  drafts.py  review.py
    │  ├─ posting.py  erp/{mock_erp.py, erpnext_adapter.py (later)}
